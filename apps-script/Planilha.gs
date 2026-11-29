@@ -186,10 +186,6 @@ function lerRelacao_(ss) {
         out.tanks.push({ container: c, prevRetirada: data_(g('prev')), chegada: data_(g('chegada')), local: String(g('local') || ''), ddl: String(g('ddl') || '') });
       }
     }
-    if (!out.produto) {
-      const mp = vals.map(l => l.join(' ')).join(' ').match(/TIPO DE PRODUTO:\s*([^\s,][^,]*)/i);
-      if (mp) out.produto = mp[1].trim();
-    }
     return out;
   }
   return out;
