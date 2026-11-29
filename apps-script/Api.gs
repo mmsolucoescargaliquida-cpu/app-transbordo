@@ -46,7 +46,8 @@ const ACOES = {
   operadores:         { f: apiOperadores_, admin: true },
   divergencias:       { f: () => linhas_('Divergencias').slice(-300).reverse(), admin: true },
   importacao:         { f: () => linhas_('Importação'), admin: true },
-  importarLeitura:    { f: () => importarLeitura(), admin: true }, // só leitura; aplicar continua manual no editor
+  importarLeitura:    { f: () => importarLeitura(), admin: true }, // só leitura
+  importarAplicar:    { f: () => importarAplicar(), admin: true }, // carrega na base do app (nunca grava nas planilhas dos clientes)
   converterPlanilha:  { f: apiConverter_, admin: true }
 };
 
