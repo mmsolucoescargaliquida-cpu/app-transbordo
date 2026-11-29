@@ -46,6 +46,7 @@ const ACOES = {
   operadores:         { f: apiOperadores_, admin: true },
   divergencias:       { f: () => linhas_('Divergencias').slice(-300).reverse(), admin: true },
   importacao:         { f: () => linhas_('Importação'), admin: true },
+  importarLeitura:    { f: () => importarLeitura(), admin: true }, // só leitura; aplicar continua manual no editor
   converterPlanilha:  { f: apiConverter_, admin: true }
 };
 
