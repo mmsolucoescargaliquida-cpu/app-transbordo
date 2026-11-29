@@ -158,6 +158,8 @@ function lerRelacao_(ss) {
     const vals = s.getDataRange().getValues();
     let ini = -1;
     for (let r = 0; r < vals.length; r++) if (vals[r].map(chaveTexto_).join(' ').indexOf('RELACAODETANKS') >= 0) { ini = r; break; }
+    // relação sem o título "Relação de Tanks" (ex.: título = nome do processo, logo abaixo "TIPO DE PRODUTO: LW100")
+    if (ini < 0) for (let r = 0; r < vals.length; r++) if (vals[r].map(chaveTexto_).join(' ').indexOf('TIPODEPRODUTO') >= 0) { ini = r; break; }
     if (ini < 0) continue;
     let cab = null;
     for (let r = ini; r < vals.length; r++) {
