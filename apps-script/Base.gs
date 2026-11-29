@@ -16,6 +16,7 @@ const ABAS = {
   Estatisticas:  ['data', 'cliente', 'processo', 'container', 'operador', 'inicio', 'conclusao', 'intervalo_processo_min', 'intervalo_dia_min'],
   Divergencias:  ['quando', 'origem', 'cliente', 'processo', 'container', 'nf', 'campo', 'planilha', 'calculado', 'obs'],
   'Importação':  ['quando', 'cliente', 'processo', 'planilha', 'qtd', 'lacrados', 'em_andamento', 'containers', 'parciais', 'pend_lacre', 'aguard_aprov', 'vazios', 'fotos', 'obs'],
+  'Relatório':   ['quando', 'tipo', 'cliente', 'processo', 'container', 'nf', 'detalhe'],
   Log:           ['quando', 'operador', 'acao', 'processo', 'container', 'detalhes']
 };
 
@@ -75,6 +76,12 @@ function linhas_(nome) {
 function anexar_(nome, obj) {
   const cab = ABAS[nome];
   aba_(nome).appendRow(cab.map(c => obj[c] === undefined ? '' : obj[c]));
+}
+
+function anexarVarios_(nome, objs) {
+  if (!objs.length) return;
+  const cab = ABAS[nome], sh = aba_(nome);
+  sh.getRange(sh.getLastRow() + 1, 1, objs.length, cab.length).setValues(objs.map(o => cab.map(c => o[c] === undefined ? '' : o[c])));
 }
 
 function gravarLinha_(nome, linha, obj) {

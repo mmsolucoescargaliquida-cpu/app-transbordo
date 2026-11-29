@@ -181,7 +181,7 @@ function lerRelacao_(ss) {
       }
       if (/^LEGENDA/.test(ks[0] || '')) break;
       const c = String(vals[r][0] || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (/^[A-Z]{4}\d{7}$/.test(c)) {
+      if (/^[A-Z]{4}\d{7}$/.test(c) && !out.tanks.some(t => t.container === c)) { // unidade repetida na relação: conta uma vez
         const g = i => (cab && cab[i] !== undefined ? vals[r][cab[i]] : '');
         out.tanks.push({ container: c, prevRetirada: data_(g('prev')), chegada: data_(g('chegada')), local: String(g('local') || ''), ddl: String(g('ddl') || '') });
       }

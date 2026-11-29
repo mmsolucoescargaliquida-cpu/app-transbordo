@@ -23,6 +23,8 @@ function importarTudo_(modo) {
       linhas.forEach(l => div.deleteRow(l));
     }
     if (imp.getLastRow() > 1) imp.getRange(2, 1, imp.getLastRow() - 1, ABAS['Importação'].length).clearContent();
+    const rel = aba_('Relatório');
+    if (rel.getLastRow() > 1) rel.getRange(2, 1, rel.getLastRow() - 1, ABAS['Relatório'].length).clearContent();
   }
   for (; i < fila.length; i++) {
     if (Date.now() - inicio > 4.5 * 60 * 1000) {
@@ -36,7 +38,9 @@ function importarTudo_(modo) {
   props.deleteProperty('IMPORT_CURSOR');
   ScriptApp.getProjectTriggers().filter(t => /^importar(Leitura|Aplicar)$/.test(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
   log_('sistema', 'importação ' + modo, '', '', fila.length + ' processos');
-  return 'Importação (' + modo + ') concluída: ' + fila.length + ' processos';
+  let envio = '';
+  if (modo === 'aplicar') { try { envio = ' | ' + enviarRelatorio_(); } catch (e) { envio = ' | e-mail não enviado: ' + e.message; } }
+  return 'Importação (' + modo + ') concluída: ' + fila.length + ' processos' + envio;
 }
 
 /** Lê um processo inteiro (planilha + relação + fotos) e monta os registros. */
@@ -78,7 +82,8 @@ function lerProcessoCompleto_(cliente, processoId) {
     });
   }
   // containers que só existem na Relação de Tanks ou só nas pastas de fotos
-  out.previstos.forEach(t => { if (!porContainer[t.container]) porContainer[t.container] = { container: t.container, carretas: [], lacres: [] }; });
+  // vazio só conta se já chegou (DATA CHEGADA preenchida na Relação); os que não chegaram ficam só como previstos
+  out.previstos.forEach(t => { if (t.chegada && !porContainer[t.container]) porContainer[t.container] = { container: t.container, carretas: [], lacres: [] }; });
   const fotosPasta = pastaFotos_(pasta, false);
   if (fotosPasta) {
     const it = fotosPasta.getFolders();
@@ -153,14 +158,50 @@ function importarProcesso_(cliente, processoId, modo) {
     fotos: p.registros.reduce((s, r) => s + r.fotos.length, 0), obs: p.obs.join(' | ')
   });
 
+  // ---- relatório (vai por e-mail no fim da carga) ----
+  const rel = [];
+  const R = (tipo, container, nf, detalhe) => rel.push({ quando: agora_(), tipo, cliente, processo: p.nome, container: container || '', nf: nf || '', detalhe });
+  div.forEach(d => R(d.campo === 'SALDO INICIAL DA NF' ? 'aviso' : 'erro', d.container, d.nf,
+    d.campo + ': planilha ' + d.planilha + (d.calculado !== '' && d.calculado !== undefined ? ' | conta do app ' + d.calculado : '') + ' — ' + d.obs));
+  p.obs.forEach(o => R('erro', '', '', o));
+  if (!p.produto) R('erro', '', '', 'Processo sem produto (TIPO DE PRODUTO vazio na planilha)');
+
+  if (modo === 'aplicar') {
+    const antes = processoBase_(processoId);
+    const dadosProc = { processoId, cliente, nome: p.nome, planilhaId: p.planilha ? p.planilha.id : '', planilhaTipo: p.planilha ? p.planilha.tipo : '',
+      qtd: p.qtd, produto: p.produto, cab: p.cab, previstos: p.previstos, tipo: p.tipo, importadoEm: agora_() };
+    if (!emAndamento) {
+      if (!antes || antes.status !== 'finalizado') {
+        salvarProcessoBase_(Object.assign(dadosProc, { status: 'finalizado' }));
+        R('finalizado', '', '', 'Transbordo finalizado: ' + lacrados + '/' + p.qtd + ' containers lacrados');
+      }
+    } else {
+      if (!antes) R('carregado', '', '', 'Processo carregado no app: ' + lacrados + '/' + p.qtd + ' lacrados, ' + cont('parcial') + ' parciais, ' + cont('vazio') + ' vazios');
+      else if (antes.status === 'finalizado') R('atualizado', '', '', 'Processo reaberto (nem todos os containers estão lacrados)');
+    }
+  }
   if (modo === 'aplicar' && emAndamento) {
     salvarProcessoBase_({ processoId, cliente, nome: p.nome, planilhaId: p.planilha ? p.planilha.id : '', planilhaTipo: p.planilha ? p.planilha.tipo : '',
       qtd: p.qtd, produto: p.produto, status: 'em andamento', cab: p.cab, previstos: p.previstos, tipo: p.tipo, importadoEm: agora_() });
+    const nomesSt = { concluido: 'lacrado', pendente_lacre: 'pendente de lacre', aguardando_aprovacao: 'aguardando aprovação', parcial: 'parcial', vazio: 'vazio' };
     p.registros.forEach(r => {
       const ex = registro_(processoId, r.container);
       if (ex && ex.origem !== 'importação') return; // já mexido pelo app: não sobrescreve
+      if (ex) {
+        const mud = [];
+        if (ex.status !== r.status) mud.push((nomesSt[ex.status] || ex.status) + ' → ' + (nomesSt[r.status] || r.status));
+        if ((ex.carretas || []).length !== r.carretas.length) mud.push('carretas ' + (ex.carretas || []).length + ' → ' + r.carretas.length);
+        if ((ex.calc && ex.calc.bruto) !== r.calc.bruto) mud.push('P.BRUTO ' + ((ex.calc && ex.calc.bruto) || 0) + ' → ' + r.calc.bruto + ' kg');
+        if ((ex.lacres || []).join('/') !== (r.lacres || []).join('/')) mud.push('lacres: ' + ((r.lacres || []).join('/') || '—'));
+        if (mud.length) R('atualizado', r.container, '', mud.join('; '));
+      } else if (antes) R('atualizado', r.container, '', 'Container novo (' + (nomesSt[r.status] || r.status) + ')');
       salvarRegistro_(r);
     });
+    // tira da base o que a importação tinha criado e não existe mais (ex.: vazio que ainda não chegou)
+    const atuaisCont = p.registros.map(r => r.container);
+    const sh = aba_('Containers');
+    linhas_('Containers').filter(x => x.processoId === processoId && atuaisCont.indexOf(x.container) < 0 && JSON.parse(x.json || '{}').origem === 'importação')
+      .map(x => x._linha).sort((a, b) => b - a).forEach(l => sh.deleteRow(l));
     // saldos de NF do cliente (a NF pode estar em mais de um processo: fica o menor saldo, que é o mais recente)
     const atuais = nfsDoCliente_(cliente);
     Object.keys(ledger).forEach(nf => {
@@ -170,6 +211,7 @@ function importarProcesso_(cliente, processoId, modo) {
         obs: x.consumidoFora ? 'saldo inicial veio de outro processo (' + x.consumidoFora + ' kg já descarregados fora)' : '' });
     });
   }
+  anexarVarios_('Relatório', rel);
   return { nome: p.nome, emAndamento, lacrados, qtd: p.qtd, divergencias: div.length };
 }
 
@@ -204,13 +246,13 @@ function conferirSaldos_(registros) {
       div.push({ container: r.container, nf: c.nf, campo: 'PESO TOTAL DA NF', planilha: c.pesoNf, calculado: ledger[c.nf].pesoTotal, obs: 'Mesma NF com pesos totais diferentes (linha ' + c.linhaPlanilha + ')' });
     ledger[c.nf].saldo = (ledger[c.nf].saldo || 0) - (c.liquido || 0);
     c.saldo = ledger[c.nf].saldo;
+    if (c.saldoPlanilha !== null && c.saldoPlanilha !== undefined && Math.abs(c.saldoPlanilha - c.saldo) > 0.5)
+      div.push({ container: r.container, nf: c.nf, campo: 'SALDO DA NF', planilha: c.saldoPlanilha, calculado: c.saldo, obs: 'Linha ' + c.linhaPlanilha });
     // a planilha é a verdade para o que já existe: o saldo digitado vira âncora (o app só confere daqui para frente)
     if (CONFIAR_SALDO_PLANILHA && c.saldoPlanilha !== null && c.saldoPlanilha !== undefined && c.liquido !== null && c.liquido !== undefined) {
       c.saldoAntes = c.saldoPlanilha + (c.liquido || 0);
       c.saldo = ledger[c.nf].saldo = c.saldoPlanilha;
     }
-    if (c.saldoPlanilha !== null && c.saldoPlanilha !== undefined && Math.abs(c.saldoPlanilha - c.saldo) > 0.5)
-      div.push({ container: r.container, nf: c.nf, campo: 'SALDO DA NF', planilha: c.saldoPlanilha, calculado: c.saldo, obs: 'Linha ' + c.linhaPlanilha });
   });
   return { div, ledger };
 }
