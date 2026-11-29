@@ -82,7 +82,7 @@ TELAS.container = async ({ container, novo, etapa }) => {
 let _salvarT = null;
 function guardar(F) {
   F.rec.sujo = true;
-  F.rec.operador = APP.operador;
+  if (F.op) F.rec.operador = F.op;
   clearTimeout(_salvarT);
   _salvarT = setTimeout(() => DB.rascunho.set(F.rec), 250);
 }
@@ -118,7 +118,17 @@ function desenharForm(F) {
   const st = STATUS[rec.status] || null;
   const fotoEtapa = (etapa) => ts.filter(t => t.etapa === etapa && t.k !== 'balanca').map(t => '<label class="l">' + esc(t.t) + (t.req ? ' <b>*</b>' : '') + '</label>' + fotosHtml(F, t.k, undefined, t.t, t.req)).join('');
 
+  const dens = Regras.densidade(rec, p);
+  if (!F.op) F.op = (rec.sujo ? rec.operador : '') || APP.operador || rec.operador || '';
+  const opAtual = F.op;
+  const ops = (APP.operadores || []).slice();
+  if (opAtual && ops.indexOf(opAtual) < 0) ops.unshift(opAtual);
+
   T().innerHTML =
+    '<div class="card op-tank"><label class="l">Operador deste tank <b>*</b></label><select id="opTank">' +
+      (opAtual ? '' : '<option value="">— escolha —</option>') +
+      ops.map(n => '<option' + (n === opAtual ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' +
+      (rec.operador && rec.operador !== opAtual ? '<p class="muted" style="margin:6px 0 0">Último lançamento: <b>' + esc(rec.operador) + '</b></p>' : '') + '</div>' +
     (st ? '<div class="chips" style="margin-bottom:8px"><span class="chip ' + st.c + '">' + st.t + '</span>' + (rec.sujo ? '<span class="chip aviso">alterações não enviadas</span>' : '') + '</div>' : '') +
     '<div id="caixaFaltas"></div>' +
     // CONTAINER
@@ -132,6 +142,8 @@ function desenharForm(F) {
     // TARA
     '<div class="etapa ' + est('tara') + '" id="et-tara"><div class="cab">2. Tara <span class="st">' + stTxt('tara') + '</span></div>' +
     '<div class="lin"><div>' + campo('Tara (kg)', 'tara', nkg(rec.tara), { mode: 'numeric', req: true }) + '</div><div>' + campo('Tara real (kg)', 'taraReal', nkg(rec.taraReal), { mode: 'numeric', req: true }) + '</div></div>' +
+    campo('MGW (kg)', 'mgw', nkg(rec.mgw), { mode: 'numeric', req: true, ph: 'mínimo 33.000' }) +
+    '<div id="avisoMgw"></div>' +
     fotoEtapa('tara') + '</div>' +
     // CARGA
     '<div class="etapa ' + est('carga') + '" id="et-carga"><div class="cab">3. Carga <span class="st">' + stTxt('carga') + '</span></div>' +
@@ -146,19 +158,19 @@ function desenharForm(F) {
       '<button class="btn sec peq" data-dellacre="' + i + '" style="flex:0 0 auto">✕</button></div>').join('') +
     '<button class="btn sec" id="bAddLacre">+ adicionar lacre</button>' +
     '<label class="l">Fotos dos lacres (uma por lacre) <b>*</b></label>' + fotosHtml(F, 'lacre', undefined, 'Lacre', true) + '</div>' +
-    // OPCIONAIS
-    '<div class="etapa" id="et-opc"><div class="cab">Opcionais</div>' +
-    '<div class="lin"><div>' + campo('Flexitank', 'flexitank', rec.flexitank) + '</div><div>' + campo('Tara flexi (kg)', 'taraFlexi', nkg(rec.taraFlexi), { mode: 'numeric' }) + '</div></div>' +
-    '<div class="lin"><div>' + campo(rec.tipo === 'dry' ? 'Litragem do flexi (L)' : 'Capacidade do tank (L)', 'litragem', nkg(rec.litragem), { mode: 'numeric' }) + '</div><div>' + campo('MGW (kg)', 'mgw', nkg(rec.mgw), { mode: 'numeric' }) + '</div></div>' +
-    '<div class="lin"><div>' + campo('Densidade (kg/L)', 'densidade', rec.densidade, { mode: 'decimal', ph: rec.tipo === 'dry' ? '1,26' : '0,93' }) + '</div><div>' + campo('Data retirada', 'dataRetirada', rec.dataRetirada) + '</div></div>' +
-    '<label class="l">Outras fotos</label>' + fotosHtml(F, 'outra', undefined, 'Outra', false) + '</div>' +
-    '<p class="muted">Operador: <b>' + esc(APP.operador) + '</b> · aberto em ' + dataHora(rec.inicio) + (rec.conclusao ? ' · concluído em ' + dataHora(rec.conclusao) : '') + '</p>' +
+    // OPCIONAIS (só flexitank)
+    (rec.tipo === 'dry' ? '<div class="etapa" id="et-opc"><div class="cab">Opcionais (flexitank)</div>' +
+      '<div class="lin"><div>' + campo('Flexitank', 'flexitank', rec.flexitank) + '</div><div>' + campo('Tara flexi (kg)', 'taraFlexi', nkg(rec.taraFlexi), { mode: 'numeric' }) + '</div></div>' +
+      '<div class="lin"><div>' + campo('Litragem do flexi (L)', 'litragem', nkg(rec.litragem), { mode: 'numeric' }) + '</div><div>' + campo('Data retirada', 'dataRetirada', rec.dataRetirada) + '</div></div></div>' : '') +
+    '<div class="etapa" id="et-outras"><div class="cab">Outras fotos (opcional)</div>' + fotosHtml(F, 'outra', undefined, 'Outra', false) + '</div>' +
+    '<p class="muted">Densidade usada no ticket: <b>' + (dens ? String(dens).replace('.', ',') + ' kg/L' : 'informar na hora do ticket') + '</b> · aberto em ' + dataHora(rec.inicio) + (rec.conclusao ? ' · concluído em ' + dataHora(rec.conclusao) : '') + '</p>' +
     '<button class="btn sec" id="bDetalhe">Ver detalhe / gerar ticket</button>' +
     '<datalist id="lProd">' + (p.produto ? '<option value="' + esc(p.produto) + '">' : '') + '</datalist>' +
     '<div class="acoes"><button class="btn sec" id="bParcial">Salvar parcial</button><button class="btn prim" id="bFinal">Finalizar</button></div>';
 
   ligarForm(F);
   mostrarFaltas(F);
+  avisoMgw(F);
   window.scrollTo(0, y);
 }
 
@@ -193,6 +205,16 @@ function carretaHtml(F, c, i, saldo, lwart) {
 
 function ligarForm(F) {
   const rec = F.rec;
+  // operador do tank (fica como padrão do celular para o próximo tank)
+  $('#opTank').onchange = () => {
+    const n = $('#opTank').value;
+    if (!n) return;
+    F.op = n; APP.operador = n;
+    $('#menuOperador').textContent = n;
+    APP.guardarSessao();
+    guardar(F); desenharForm(F);
+    toast('Operador: ' + n, 'ok', 1500);
+  };
   // campos simples
   $$('input[data-k]').forEach(inp => inp.oninput = () => {
     const k = inp.dataset.k;
@@ -249,6 +271,7 @@ function atualizarParcial(F) {
   $('#cTotal').textContent = kg(calc.total);
   const s = Regras.saldos(F.rec, APP.dadosProcesso.nfsCliente);
   F.rec.carretas.forEach((c, i) => { const el = $('[data-saldo="' + i + '"]'); if (el) el.textContent = s[c.id] === null || s[c.id] === undefined ? '—' : kg(s[c.id]); });
+  avisoMgw(F);
   const falt = Regras.faltas(F.rec);
   ['container', 'tara', 'carga', 'lacres'].forEach(k => {
     const el = $('#et-' + k);
@@ -257,6 +280,15 @@ function atualizarParcial(F) {
     $('.st', el).textContent = falt[k].length ? falt[k].length + ' pendência(s)' : '✓ ok';
   });
   mostrarFaltas(F);
+}
+
+function avisoMgw(F) {
+  const el = $('#avisoMgw');
+  if (!el) return;
+  const m = num(F.rec.mgw);
+  const baixo = m !== null && m < Regras.MGW_MIN;
+  el.innerHTML = baixo ? '<div class="faltas" style="margin-top:8px">⚠ MGW de ' + kg(m) + ' é menor que 33.000 kg. Confira no container — o app não deixa seguir assim.</div>' : '';
+  const inp = $('input[data-k="mgw"]'); if (inp) inp.classList.toggle('erro', baixo);
 }
 
 function mostrarFaltas(F) {
@@ -277,7 +309,7 @@ async function consultarNF(F, c) {
 }
 
 async function tirarFoto(F, tipo, carretaId) {
-  if (!APP.operador) return toast('Escolha o nome do operador', 'erro');
+  if (!F.op) return toast('Escolha o operador deste tank (no topo)', 'erro');
   const file = await pegarFoto(false);
   if (!file) return;
   try {
@@ -289,7 +321,7 @@ async function tirarFoto(F, tipo, carretaId) {
     F.rec.fotos.push({ localId, tipo, carretaId: carretaId || '', thumb, enviada: false });
     F.rec.sujo = true;
     await DB.rascunho.set(F.rec);
-    await API.enfileirar({ tipo: 'foto', processoId: F.p.processoId, container: F.rec.container, tipoContainer: F.rec.tipo, tipoFoto: tipo, localId, base64: b64, operador: APP.operador });
+    await API.enfileirar({ tipo: 'foto', processoId: F.p.processoId, container: F.rec.container, tipoContainer: F.rec.tipo, tipoFoto: tipo, localId, base64: b64, operador: F.op });
     desenharForm(F);
     toast(navigator.onLine ? 'Foto guardada, enviando...' : 'Foto guardada no aparelho. Envia quando o sinal voltar.', 'ok');
   } catch (e) { toast('Não consegui ler a foto: ' + e.message, 'erro'); }
@@ -317,7 +349,12 @@ async function carregarMiniaturas(F) {
 }
 
 async function salvar(F, finalizar) {
-  if (!APP.operador) return toast('Escolha o nome do operador', 'erro');
+  if (!F.op) { window.scrollTo(0, 0); return toast('Escolha o operador deste tank (no topo)', 'erro'); }
+  const mgw = num(F.rec.mgw);
+  if (mgw !== null && mgw < Regras.MGW_MIN) {
+    const el = $('#et-tara'); if (el) el.scrollIntoView({ behavior: 'smooth' });
+    return toast('MGW menor que 33.000 kg. Confira e corrija antes de seguir.', 'erro', 5000);
+  }
   if (finalizar) {
     const f = Regras.todasFaltas(F.rec);
     if (f.length) {
@@ -327,10 +364,12 @@ async function salvar(F, finalizar) {
     const av = Regras.avisosProduto(F.rec);
     if (av.length && !confirm(av.join('\n') + '\n\nFinalizar mesmo assim?')) return;
   }
-  F.rec.operador = APP.operador;
+  F.rec.operador = F.op;
+  const dens = Regras.densidade(F.rec, F.p);
+  if (dens) F.rec.densidade = dens;
   F.rec.calc = Regras.calc(F.rec);
   await DB.rascunho.set(F.rec);
-  await API.enfileirar({ tipo: 'salvar', processoId: F.p.processoId, container: F.rec.container, finalizar, operador: APP.operador });
+  await API.enfileirar({ tipo: 'salvar', processoId: F.p.processoId, container: F.rec.container, finalizar, operador: F.op });
   toast(navigator.onLine ? (finalizar ? 'Finalizando...' : 'Salvando...') : 'Guardado no aparelho. Envia quando o sinal voltar.', navigator.onLine ? null : 'aviso');
   DB.kv.set('nav', { cliente: F.p.cliente, processoId: F.p.processoId, nome: F.p.nome });
   APP.voltar();

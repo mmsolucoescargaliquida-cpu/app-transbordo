@@ -75,7 +75,7 @@ const Ticket = {
   escolher(rec, proc) {
     const cs = (rec.carretas || []).filter(c => c.nf || num(c.liquido));
     if (!cs.length) return toast('Lance a carga antes de gerar o ticket', 'erro');
-    const dens = rec.densidade || (proc && proc.densidade) || localStorage.getItem('tk-dens-' + (proc ? proc.cliente : '')) || '';
+    const dens = Regras.densidade(rec, proc) || rec.densidade ||(proc && proc.densidade) || localStorage.getItem('tk-dens-' + (proc ? proc.cliente : '')) || '';
     Modal.abrir('<h2>🧾 Weight ticket</h2>' +
       '<label class="l">Carreta / NF</label><select id="tkCar">' + cs.map((c, i) => '<option value="' + i + '">NF ' + esc(c.nf || '?') + ' — ' + esc(c.placa || '') + ' — ' + nkg(c.liquido) + ' kg</option>').join('') + '</select>' +
       '<label class="l">Densidade (kg/L)</label><input type="text" id="tkDens" inputmode="decimal" placeholder="ex.: 0,85" value="' + esc(String(dens).replace('.', ',')) + '">' +

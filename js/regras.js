@@ -40,6 +40,19 @@ const Regras = {
 
   lacrado(rec) { const n = (rec.lacres || []).length; return n > 0 && this.fotos(rec, 'lacre') >= n; },
 
+  MGW_MIN: 33000,
+
+  /** Densidade fixa por cliente/produto (kg/L). Lwart 0,85 · JF Andrade 0,93 · Milia 1,24 · amendoim 0,91. */
+  densidade(rec, proc) {
+    const cli = String((proc && proc.cliente) || (rec && rec.cliente) || '').toUpperCase();
+    const txt = [cli, proc && proc.nome, proc && proc.produto].concat(((rec && rec.carretas) || []).map(c => c.produto)).join(' ').toUpperCase();
+    if (/AMENDOIM/.test(txt)) return 0.91;
+    if (cli === 'LWART') return 0.85;
+    if (cli === 'MILIA' || /GLICERIN/.test(txt)) return 1.24;
+    if (cli === 'JF ANDRADE') return 0.93;
+    return null;
+  },
+
   /** Lista do que falta, por etapa: { container:[], tara:[], carga:[], lacres:[] } */
   faltas(rec) {
     const f = { container: [], tara: [], carga: [], lacres: [] };
@@ -49,6 +62,8 @@ const Regras = {
     ts.filter(t => t.req && t.etapa === 'container').forEach(t => { if (!this.fotos(rec, t.k)) f.container.push('Falta foto: ' + t.t.toLowerCase()); });
     if (num(rec.tara) === null) f.tara.push('Falta a tara');
     if (num(rec.taraReal) === null) f.tara.push('Falta a tara real');
+    if (num(rec.mgw) === null) f.tara.push('Falta o MGW');
+    else if (num(rec.mgw) < this.MGW_MIN) f.tara.push('MGW menor que 33.000 kg — confira no container');
     if (!this.fotos(rec, 'tara')) f.tara.push('Falta foto da tara real');
     const cs = rec.carretas || [];
     if (!cs.length) f.carga.push('Falta lançar a carga (carreta)');
