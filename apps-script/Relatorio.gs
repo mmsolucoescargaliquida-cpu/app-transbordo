@@ -6,6 +6,15 @@
  * Destinatários: Config → EMAIL_RELATORIO (separados por vírgula).
  */
 
+/** Carga diária (lê as planilhas, atualiza o app e manda o relatório). Gatilho separado para não ser apagado pela importação. */
+function cargaDiaria() { return importarAplicar(); }
+
+function agendarCargaDiaria_(hora) {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'cargaDiaria').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('cargaDiaria').timeBased().everyDays(1).atHour(hora).inTimezone('America/Sao_Paulo').create();
+  return 'Carga diária agendada todo dia às ' + hora + 'h';
+}
+
 function autorizarEmail() { return 'E-mail autorizado. Cota de hoje: ' + MailApp.getRemainingDailyQuota(); }
 
 function enviarRelatorio_() {
