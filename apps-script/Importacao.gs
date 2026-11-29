@@ -70,6 +70,7 @@ function lerProcessoCompleto_(cliente, processoId) {
     est.blocos.forEach(b => {
       if (b.orfao) { out.obs.push('Linha ' + (b.linha + 1) + ': carreta sem container acima'); return; }
       const r = blocoParaRegistro_(vals, est, b, ref);
+      if (!/\d{5,}/.test(r.container)) { out.obs.push('Linha ' + (b.linha + 1) + ': "' + r.container + '" não é container (ignorado)'); return; }
       if (porContainer[r.container]) { // container repetido: junta as carretas
         porContainer[r.container].carretas = porContainer[r.container].carretas.concat(r.carretas);
         ['lacres'].forEach(k => { if (!porContainer[r.container][k].length) porContainer[r.container][k] = r[k]; });
@@ -138,7 +139,7 @@ function importarProcesso_(cliente, processoId, modo) {
     if (r.container && !containerValido_(r.container))
       div.push({ container: r.container, campo: 'CONTAINER', planilha: r.container, calculado: '', obs: 'Dígito verificador não confere' });
   });
-  div.forEach(d => anexar_('Divergencias', Object.assign({ quando: agora_(), origem: 'importação', cliente, processo: p.nome }, d)));
+  if (REGISTRAR_DIVERGENCIAS_IMPORTACAO) div.forEach(d => anexar_('Divergencias', Object.assign({ quando: agora_(), origem: 'importação', cliente, processo: p.nome }, d)));
 
   const cont = s => p.registros.filter(r => r.status === s).length;
   anexar_('Importação', {
@@ -170,6 +171,9 @@ function importarProcesso_(cliente, processoId, modo) {
 
 // Diferença mínima para entender que a NF já começou o processo com saldo de outro processo (e não erro de digitação)
 const MIN_SALDO_OUTRO_PROCESSO_KG = 500;
+// Decisão do Felipe (29/11): divergências antigas das planilhas não entram; só as que surgirem no uso do app.
+const REGISTRAR_DIVERGENCIAS_IMPORTACAO = false;
+const CONFIAR_SALDO_PLANILHA = true;
 
 /**
  * Recalcula o saldo de cada NF na ordem das linhas da planilha e compara com o que foi digitado.
@@ -196,6 +200,11 @@ function conferirSaldos_(registros) {
       div.push({ container: r.container, nf: c.nf, campo: 'PESO TOTAL DA NF', planilha: c.pesoNf, calculado: ledger[c.nf].pesoTotal, obs: 'Mesma NF com pesos totais diferentes (linha ' + c.linhaPlanilha + ')' });
     ledger[c.nf].saldo = (ledger[c.nf].saldo || 0) - (c.liquido || 0);
     c.saldo = ledger[c.nf].saldo;
+    // a planilha é a verdade para o que já existe: o saldo digitado vira âncora (o app só confere daqui para frente)
+    if (CONFIAR_SALDO_PLANILHA && c.saldoPlanilha !== null && c.saldoPlanilha !== undefined && c.liquido !== null && c.liquido !== undefined) {
+      c.saldoAntes = c.saldoPlanilha + (c.liquido || 0);
+      c.saldo = ledger[c.nf].saldo = c.saldoPlanilha;
+    }
     if (c.saldoPlanilha !== null && c.saldoPlanilha !== undefined && Math.abs(c.saldoPlanilha - c.saldo) > 0.5)
       div.push({ container: r.container, nf: c.nf, campo: 'SALDO DA NF', planilha: c.saldoPlanilha, calculado: c.saldo, obs: 'Linha ' + c.linhaPlanilha });
   });
