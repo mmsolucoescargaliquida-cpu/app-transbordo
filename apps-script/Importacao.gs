@@ -101,6 +101,10 @@ function lerProcessoCompleto_(cliente, processoId) {
     r.atualizado = agora_();
     out.registros.push(r);
   });
+  if (!out.produto) { // sem produto na planilha: usa o do nome da pasta ("... - Glicerina Refinada - 1515 - 08TK")
+    const parte = nome.split(/\s*-\s+|\s+-\s*/).map(s => s.trim()).filter(s => /[A-Za-zÀ-ú]{3}/.test(s) && !/\d/.test(s) && !/^AG\.?\s*BK$/i.test(s))[0];
+    if (parte) out.produto = parte;
+  }
   out.qtd = num_(out.cab.qtd) || qtdPeloNome_(nome) || out.previstos.length || out.registros.length;
   return out;
 }

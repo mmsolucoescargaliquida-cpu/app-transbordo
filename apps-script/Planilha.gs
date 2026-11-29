@@ -165,8 +165,8 @@ function lerRelacao_(ss) {
     for (let r = ini; r < vals.length; r++) {
       const linha = vals[r].map(v => String(v));
       const txt = linha.join(' ');
-      const mp = txt.match(/TIPO DE PRODUTO:\s*([^,]+)/i);
-      if (mp && !out.produto) out.produto = mp[1].trim();
+      const mp = txt.match(/TIPO DE PRODUTO:[ \t]*([^\n,]*?)(?:[ \t]{2,}|\n|,|$)/i);
+      if (mp && !out.produto && mp[1].trim() && !/UNIDADES/i.test(mp[1])) out.produto = mp[1].trim().slice(0, 60);
       const ks = vals[r].map(chaveTexto_);
       if (!cab && ks.some(k => k.indexOf('DATACHEGADA') === 0 || k.indexOf('LOCALRETIRADA') === 0)) {
         cab = {};
