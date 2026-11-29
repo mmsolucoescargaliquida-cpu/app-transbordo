@@ -13,19 +13,41 @@ const avisoOffline = off => off ? '<div class="avisos">Sem sinal: mostrando a ú
 // ---------- PIN ----------
 TELAS.pin = () => {
   APP.titulo('Transbordo', 'MM Inspeções');
-  T().innerHTML = '<div class="card" style="margin-top:30px"><h2>Digite o PIN da equipe</h2>' +
-    '<input type="password" id="pin" inputmode="numeric" autocomplete="off" placeholder="PIN">' +
-    '<button class="btn prim" id="bEntrar">Entrar</button><p class="muted" id="msg"></p></div>';
+  let pin = '';
+  T().innerHTML = '<div class="login"><img src="icons/icon-192.png" alt=""><h2>Digite o PIN</h2>' +
+    '<div class="pontos" id="pontos"></div><p class="muted" id="msg">&nbsp;</p>' +
+    '<div class="teclado">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'apagar', '0', 'ok'].map(k =>
+      '<button data-k="' + k + '" class="' + (k === 'ok' ? 'tk-ok' : k === 'apagar' ? 'tk-x' : '') + '">' +
+      (k === 'apagar' ? '<svg viewBox="0 0 24 24"><path d="M21 5H9l-6 7 6 7h12zM18 9l-6 6M12 9l6 6"/></svg>' : k === 'ok' ? '<svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>' : k) + '</button>').join('') +
+    '</div><input type="password" id="pin" inputmode="numeric" autocomplete="off" class="pin-oculto" aria-label="PIN"></div>';
+  const desenha = () => { $('#pontos').innerHTML = Array.from({ length: Math.max(4, pin.length) }, (_, i) => '<i class="' + (i < pin.length ? 'on' : '') + '"></i>').join(''); };
   const go = async () => {
-    const pin = $('#pin').value.trim();
     if (!pin) return;
-    $('#bEntrar').disabled = true; $('#msg').innerHTML = '<span class="spin"></span>Entrando...';
+    $('#msg').innerHTML = '<span class="spin"></span>Entrando...';
     try { await APP.entrar(pin); }
-    catch (e) { $('#msg').textContent = e.message; $('#bEntrar').disabled = false; }
+    catch (e) {
+      $('#msg').textContent = e.message; pin = ''; desenha();
+      $('#pontos').classList.add('erro'); if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+      setTimeout(() => $('#pontos') && $('#pontos').classList.remove('erro'), 500);
+    }
   };
-  $('#bEntrar').onclick = go;
-  $('#pin').onkeydown = e => { if (e.key === 'Enter') go(); };
-  $('#pin').focus();
+  $('.teclado').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (navigator.vibrate) navigator.vibrate(6);
+    const k = b.dataset.k;
+    if (k === 'apagar') pin = pin.slice(0, -1);
+    else if (k === 'ok') return go();
+    else if (pin.length < 8) pin += k;
+    desenha();
+  };
+  // teclado físico (computador) também funciona
+  document.onkeydown = e => {
+    if (!APP.atual || APP.atual.tela !== 'pin') { document.onkeydown = null; return; }
+    if (/^\d$/.test(e.key) && pin.length < 8) { pin += e.key; desenha(); }
+    else if (e.key === 'Backspace') { pin = pin.slice(0, -1); desenha(); }
+    else if (e.key === 'Enter') go();
+  };
+  desenha();
 };
 
 // ---------- operador (obrigatório) ----------
@@ -45,14 +67,16 @@ TELAS.clientes = async () => {
   APP.titulo('Clientes', 'Operador: ' + (APP.operador || '—'));
   DB.kv.set('nav', null);
   const p = await DB.kv.get('pendencias');
-  T().innerHTML = '<h2>Escolha o cliente</h2>' + (APP.clientes || []).map(c =>
-    '<button class="item cli" data-c="' + esc(c) + '"><b>TRANSBORDO ' + esc(c) + '</b></button>').join('') +
-    '<h3>Pendências</h3>' +
-    '<button class="item" id="iPar">⏳ Parciais <span class="dir chip aviso">' + (p ? p.parciais.length : '…') + '</span></button>' +
-    '<button class="item" id="iLac">🔒 Lacres pendentes <span class="dir chip lar">' + (p ? p.lacres.length : '…') + '</span></button>';
+  const seta = '<svg class="seta" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+  T().innerHTML =
+    '<div class="resumo"><button id="iPar"><b>' + (p ? p.parciais.length : '…') + '</b><small>Parciais</small></button>' +
+    '<button id="iLac"><b>' + (p ? p.lacres.length : '…') + '</b><small>Lacres pendentes</small></button></div>' +
+    '<h3>Clientes</h3>' + (APP.clientes || []).map(c =>
+      '<button class="item cli lista" data-c="' + esc(c) + '"><span class="av">' + esc(c.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span>' +
+      '<span class="tx"><b>' + esc(c) + '</b><small>Transbordo</small></span>' + seta + '</button>').join('');
   $$('.cli').forEach(b => b.onclick = () => { APP.cliente = b.dataset.c; APP.ir('processos', { cliente: b.dataset.c }); });
-  $('#iPar').onclick = () => APP.ir('parciais');
-  $('#iLac').onclick = () => APP.ir('lacres');
+  $('#iPar').onclick = () => { APP.pilha = []; APP.atual = null; APP.ir('parciais'); };
+  $('#iLac').onclick = () => { APP.pilha = []; APP.atual = null; APP.ir('lacres'); };
 };
 
 // ---------- processos do cliente ----------

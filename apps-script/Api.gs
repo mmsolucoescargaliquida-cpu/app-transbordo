@@ -41,6 +41,8 @@ const ACOES = {
   pendencias:         { f: apiPendencias_ },
   miniaturas:         { f: r => (r.ids || []).slice(0, 30).map(id => ({ id, src: miniatura_(id) })) },
   foto:               { f: r => ({ id: r.id, src: fotoInteira_(r.id) }) },
+  ativo:              { f: r => ({ nome: r.nome, src: ativo_(r.nome) }) },     // imagens do ticket que não ficam no GitHub (carimbo)
+  salvarAtivo:        { f: apiSalvarAtivo_, admin: true },
   nf:                 { f: apiNF_ },
   estatisticas:       { f: apiEstatisticas_, admin: true },
   operadores:         { f: apiOperadores_, admin: true },

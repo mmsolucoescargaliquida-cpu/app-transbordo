@@ -130,6 +130,25 @@ function miniatura_(id) {
   return 'data:' + (blob.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());
 }
 
+/** Imagens privadas do ticket (ex.: carimbo assinado): ficam na pasta do app no Drive, id na Config ATIVO_<NOME>. */
+function ativo_(nome) {
+  const chave = 'ATIVO_' + String(nome || '').toUpperCase().replace(/[^A-Z0-9_]/g, '');
+  const id = config_(chave, '');
+  return id ? fotoInteira_(id) : null;
+}
+
+function apiSalvarAtivo_(r) {
+  const nome = String(r.nome || '').toUpperCase().replace(/[^A-Z0-9_]/g, '');
+  if (!nome || !r.base64) throw new Error('Faltou nome ou imagem');
+  const blob = Utilities.newBlob(Utilities.base64Decode(r.base64), r.mime || 'image/jpeg', 'ticket_' + nome.toLowerCase() + (r.mime === 'image/png' ? '.png' : '.jpg'));
+  const f = DriveApp.getFolderById(PASTA_APP_ID).createFile(blob);
+  const chave = 'ATIVO_' + nome;
+  const ex = linhas_('Config').filter(x => x.chave === chave)[0];
+  const linha = { chave, valor: f.getId(), obs: 'Imagem do ticket (' + nome + ') guardada no Drive' };
+  if (ex) gravarLinha_('Config', ex._linha, linha); else anexar_('Config', linha);
+  return { id: f.getId() };
+}
+
 function fotoInteira_(id) {
   const blob = DriveApp.getFileById(id).getBlob();
   return 'data:' + (blob.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());

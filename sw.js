@@ -1,9 +1,9 @@
 /* Service worker: guarda o app no aparelho para abrir sem sinal. Os dados vão pela API (não ficam em cache aqui). */
-const VERSAO = 'transbordo-v1.0.2';
+const VERSAO = 'transbordo-v1.1.0';
 const ARQUIVOS = [
   './', 'index.html', 'manifest.json', 'css/app.css',
   'js/config.js', 'js/util.js', 'js/db.js', 'js/api.js', 'js/regras.js', 'js/ticket.js', 'js/telas.js', 'js/container.js', 'js/gestor.js', 'js/app.js',
-  'icons/icon-192.png', 'icons/icon-512.png'
+  'icons/icon-192.png', 'icons/icon-512.png', 'img/logo-mm.png', 'img/endress-hauser.jpg'
 ];
 
 self.addEventListener('install', e => {

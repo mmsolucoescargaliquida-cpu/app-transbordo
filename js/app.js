@@ -14,32 +14,77 @@ const APP = {
   },
   voltar() {
     if (Modal.travado) return;
+    if (!$('#menu').hidden) { this.fecharMenu(); history.pushState({}, ''); return; }
     const ant = this.pilha.pop();
     if (!ant) return;
     this.atual = ant;
+    this._voltando = true;
     this.render();
   },
+  ABA_DA_TELA: { clientes: 'clientes', processos: 'clientes', processo: 'clientes', parciais: 'parciais', lacres: 'lacres', fila: 'fila', gestor: 'mais' },
+  SEM_ABAS: ['pin', 'operador', 'container', 'detalhe'], // telas com barra de ações própria embaixo
   async render() {
-    $('#menu').hidden = true;
-    $('#bVoltar').hidden = !this.pilha.length;
+    this.fecharMenu();
+    const tela = this.atual.tela, raiz = ['clientes', 'parciais', 'lacres', 'fila', 'gestor'].indexOf(tela) >= 0;
+    $('#bVoltar').hidden = !this.pilha.length || raiz;
+    $('#topoLogo').hidden = !$('#bVoltar').hidden;
+    const abas = !!(this.pin && this.operador) && this.SEM_ABAS.indexOf(tela) < 0;
+    $('#abas').hidden = !abas;
+    document.body.classList.toggle('com-abas', abas);
+    $$('#abas button').forEach(b => b.classList.toggle('sel', b.dataset.aba === this.ABA_DA_TELA[tela]));
     window.scrollTo(0, 0);
-    const fn = TELAS[this.atual.tela];
+    const t = $('#tela');
+    t.classList.remove('entra', 'volta'); void t.offsetWidth; t.classList.add(this._voltando ? 'volta' : 'entra');
+    this._voltando = false;
+    const fn = TELAS[tela];
     try { await fn(this.atual.params); }
-    catch (e) { console.error(e); $('#tela').innerHTML = '<div class="faltas">' + esc(e.message) + '</div><button class="btn" onclick="APP.render()">Tentar de novo</button>'; }
+    catch (e) { console.error(e); t.innerHTML = '<div class="faltas">' + esc(e.message) + '</div><button class="btn" onclick="APP.render()">Tentar de novo</button>'; }
+    const sp = $('#splash'); if (sp && !sp.classList.contains('some')) { sp.classList.add('some'); setTimeout(() => sp.remove(), 400); }
+  },
+  abrirMenu() { $('#menu').hidden = false; $('#menuFundo').hidden = false; requestAnimationFrame(() => document.body.classList.add('menu-aberto')); this.contadores(); },
+  fecharMenu() { document.body.classList.remove('menu-aberto'); $('#menu').hidden = true; $('#menuFundo').hidden = true; },
+
+  // ---- instalar como app (tela cheia, ícone na tela inicial) ----
+  instalado() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; },
+  prepararInstalacao() {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const mostrar = () => {
+      if (this.instalado() || localStorage.getItem('inst-fechado') > Date.now() - 3 * 864e5) return;
+      $('#instalar').hidden = false; $('#mInstalar').hidden = false;
+    };
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this._inst = e; mostrar(); });
+    window.addEventListener('appinstalled', () => { $('#instalar').hidden = true; $('#mInstalar').hidden = true; toast('App instalado! Abra pelo ícone "Transbordo MM".', 'ok', 5000); });
+    if (ios && !this.instalado()) { $('#instTexto').textContent = 'No Safari: toque em Compartilhar ⬆️ e depois em "Adicionar à Tela de Início".'; $('#bInstalar').textContent = 'Como'; mostrar(); }
+    const instalar = async () => {
+      if (this._inst) { this._inst.prompt(); const r = await this._inst.userChoice; this._inst = null; if (r.outcome === 'accepted') $('#instalar').hidden = true; }
+      else Modal.abrir('<h2>Instalar o app</h2>' + (ios
+        ? '<ol class="passos"><li>Abra este link no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> (quadrado com seta ⬆️).</li><li>Toque em <b>Adicionar à Tela de Início</b>.</li></ol>'
+        : '<ol class="passos"><li>Abra este link no <b>Chrome</b>.</li><li>Toque nos <b>⋮</b> (canto de cima).</li><li>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li></ol>') +
+        '<button class="btn prim" onclick="Modal.fechar()">Entendi</button>');
+    };
+    $('#bInstalar').onclick = instalar;
+    $('#bInstFechar').onclick = () => { $('#instalar').hidden = true; localStorage.setItem('inst-fechado', Date.now()); };
+    this._instalar = instalar;
+    document.body.classList.toggle('instalado', this.instalado());
   },
 
   async iniciar() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     $('#bVoltar').onclick = () => history.back();
     window.addEventListener('popstate', () => { if (Modal.travado) { history.pushState({}, ''); return; } this.voltar(); });
-    $('#bMenu').onclick = () => { $('#menu').hidden = !$('#menu').hidden; this.contadores(); };
-    $('#menu').addEventListener('click', e => {
+    const navega = e => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.dataset.ir) { this.pilha = []; this.atual = null; this.ir(b.dataset.ir); }
+      if (b.dataset.acao === 'mais') { if ($('#menu').hidden) this.abrirMenu(); else this.fecharMenu(); return; }
+      if (b.dataset.ir) { if (navigator.vibrate) navigator.vibrate(8); this.pilha = []; this.atual = null; this.ir(b.dataset.ir); }
       if (b.dataset.acao === 'sair') this.sair();
+      if (b.dataset.acao === 'instalar') { this.fecharMenu(); this._instalar(); }
       if (b.dataset.acao === 'trocarOperador') { this.pilha = []; this.atual = null; this.ir('operador'); }
-    });
+    };
+    $('#menu').addEventListener('click', navega);
+    $('#abas').addEventListener('click', navega);
+    $('#menuFundo').onclick = () => this.fecharMenu();
+    this.prepararInstalacao();
     const rede = () => $('#rede').classList.toggle('off', !navigator.onLine);
     window.addEventListener('online', rede); window.addEventListener('offline', rede); rede();
     window.addEventListener('fila-mudou', () => this.contadores());
@@ -72,7 +117,6 @@ const APP = {
   },
 
   async depoisLogin(retomando) {
-    $('#bMenu').hidden = false;
     $('#mGestor').hidden = this.nivel !== 'admin';
     $('#menuOperador').textContent = this.operador || '—';
     this.pilha = []; this.atual = null;
@@ -109,7 +153,6 @@ const APP = {
     await DB.kv.del('sessao');
     this.pin = null; this.operador = null;
     API.setPin(null);
-    $('#bMenu').hidden = true;
     this.pilha = []; this.atual = null;
     this.ir('pin', {}, true);
   },
