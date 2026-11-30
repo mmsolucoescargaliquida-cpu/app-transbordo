@@ -52,7 +52,10 @@ const ACOES = {
   importarAplicar:    { f: () => importarAplicar(), admin: true },
   agendarCarga:       { f: r => agendarCargaDiaria_(Number(r.hora) >= 0 && Number(r.hora) <= 23 ? Number(r.hora) : 6), admin: true }, // carrega na base do app (nunca grava nas planilhas dos clientes)
   converterPlanilha:  { f: apiConverter_, admin: true },
-  testeGravacao:      { f: testeGravacao_, admin: true }   // grava numa cópia dentro da pasta do app, nunca na do cliente
+  testeGravacao:      { f: testeGravacao_, admin: true },
+  testeGravacaoXlsx:  { f: testeGravacaoXlsx_, admin: true },
+  lerPlanilhaTeste:   { f: lerPlanilhaTeste_, admin: true },
+  diagGravacao:       { f: r => ({ grava: gravarNesteProcesso_(r.processoId), planilha: planilhaDoProcesso_(DriveApp.getFolderById(r.processoId)) }), admin: true }   // grava numa cópia dentro da pasta do app, nunca na do cliente
 };
 
 // ---------- login ----------
@@ -201,12 +204,12 @@ function apiSalvarContainer_(r) {
 
     // gravação na planilha do processo
     let gravacao = 'não gravado';
-    if (String(config_('GRAVAR_PLANILHA', 'SIM')).toUpperCase() === 'SIM') {
+    if (gravarNesteProcesso_(rec.processoId)) {
       const pl = planilhaDoProcesso_(DriveApp.getFolderById(rec.processoId));
       if (!pl) { gravacao = 'processo sem planilha'; rec.pendenteGravar = true; }
-      else if (pl.tipo !== 'gsheet') { gravacao = 'planilha ainda em Excel (.xlsx): dados guardados na base, gravação pendente'; rec.pendenteGravar = true; avisos.push('A planilha deste processo ainda é .xlsx: os dados ficaram guardados no app e vão para a planilha quando ela for convertida.'); }
       else {
-        try { gravarContainerNaPlanilha_(pl.id, rec); gravacao = 'gravado'; rec.pendenteGravar = false; }
+        // .xlsx: grava no próprio arquivo (mesmo ID/nome) — a automação dos tickets e o Controle de vazios leem o .xlsx
+        try { if (pl.tipo === 'gsheet') gravarContainerNaPlanilha_(pl.id, rec); else gravarContainerNoXlsx_(pl.id, rec); gravacao = 'gravado'; rec.pendenteGravar = false; }
         catch (e) { gravacao = 'erro: ' + e.message; rec.pendenteGravar = true; avisos.push('Não consegui gravar na planilha: ' + e.message); }
       }
     }

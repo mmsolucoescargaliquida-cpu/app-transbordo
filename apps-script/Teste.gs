@@ -32,3 +32,34 @@ function testeGravacao_(r) {
   const lidos = est.blocos.filter(b => recs.some(x => x.container === b.container)).map(b => blocoParaRegistro_(vals, est, b));
   return { planilhaId: gs.id, url: ss.getUrl(), aba: sh.getName(), passos, lidos, blocos: est.blocos.length };
 }
+
+/** Teste do caminho .xlsx: copia o .xlsx para a pasta do APP, grava nele e lê de volta. */
+function testeGravacaoXlsx_(r) {
+  const orig = DriveApp.getFileById(r.arquivoId);
+  const copia = orig.makeCopy('[TESTE APP XLSX] ' + orig.getName(), DriveApp.getFolderById(PASTA_APP_ID));
+  const prod = 'LW100';
+  const car = (nf, placa, liq, saldo) => ({ id: Utilities.getUuid(), data: fmtData_(new Date(), 'dd/MM/yyyy'), placa, nf, pesoNf: 40000, usina: 'TESTE APP', produto: prod, liquido: liq, saldo });
+  const rec = { container: r.container || 'CMAU2330984', tipo: 'dry', tara: 2210, taraReal: 2240, lacres: ['222222', '333333'], status: 'concluido', operador: 'TESTE',
+    carretas: [car('990001', 'TST1A11', 18500, 0), car('990002', 'TST2B22', 3000, 37000)], calc: { bruto: 21500, total: 23740 } };
+  const res = gravarContainerNoXlsx_(copia.getId(), rec);
+  const f = DriveApp.getFileById(copia.getId());
+  // lê de volta como o app lê (.xlsx → cópia temporária)
+  const h = abrirParaLeitura_({ id: copia.getId(), nome: f.getName(), tipo: 'xlsx' });
+  try {
+    const sh = abaEstufagem_(h.ss), vals = sh.getDataRange().getValues();
+    const est = lerEstufagem_(vals, sh.getDataRange().getFormulas());
+    const b = est.blocos.filter(x => x.container === rec.container)[0];
+    return { arquivoId: copia.getId(), nome: f.getName(), tipo: f.getMimeType(), tamanho: f.getSize(), linha: res.linha, abas: h.ss.getSheets().map(s => s.getName()),
+      lido: b ? blocoParaRegistro_(vals, est, b) : null };
+  } finally { fecharLeitura_(h); }
+}
+
+/** Só leitura: valores de todas as abas de uma planilha (.xlsx via cópia temporária). */
+function lerPlanilhaTeste_(r) {
+  const f = DriveApp.getFileById(r.arquivoId);
+  const h = abrirParaLeitura_({ id: r.arquivoId, nome: f.getName(), tipo: f.getMimeType() === MimeType.GOOGLE_SHEETS ? 'gsheet' : 'xlsx' });
+  try {
+    return h.ss.getSheets().map(s => ({ aba: s.getName(), linhas: s.getMaxRows(), colunas: s.getMaxColumns(), mescladas: s.getDataRange().getMergedRanges().length,
+      valores: s.getDataRange().getDisplayValues().map(l => l.join('|')), formulas: s.getDataRange().getFormulas().map(l => l.join('|')) }));
+  } finally { fecharLeitura_(h); }
+}

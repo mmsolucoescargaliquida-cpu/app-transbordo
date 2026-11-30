@@ -253,7 +253,14 @@ function gravarContainerNaPlanilha_(planilhaId, rec) {
   } else {
     const existentes = 1 + b.extras.length;
     const ultimaCarga = existentes > 1 ? b.extras[b.extras.length - 1] : b.linha;
-    if (precisa > existentes) {
+    // usa primeiro as linhas vazias que o modelo já deixa dentro do bloco (antes do resumo)
+    while (precisa > 1 + b.extras.length && b.resumo !== null) {
+      const ult = b.extras.length ? b.extras[b.extras.length - 1] : b.linha;
+      if (ult + 1 < b.resumo && est.livres.indexOf(ult + 1) >= 0) b.extras.push(ult + 1); else break;
+    }
+    if (precisa > 1 + b.extras.length) {
+      const existentes = 1 + b.extras.length;
+      const ultimaCarga = existentes > 1 ? b.extras[b.extras.length - 1] : b.linha;
       const add = precisa - existentes;
       sh.insertRowsAfter(ultimaCarga + 1, add); // +1: índice 0 → linha 1
       for (let i = 0; i < add; i++) b.extras.push(ultimaCarga + 1 + i);
@@ -321,4 +328,43 @@ function limparCarga_(sh, col, r) {
   ['DATA', 'PLACA', 'NF', 'PESONF', 'USINA', 'PRODUTO', 'PLIQUIDO', 'SALDO'].forEach(n => {
     if (col[n] !== undefined) sh.getRange(r + 1, col[n] + 1).setValue('');
   });
+}
+
+/**
+ * Grava no próprio .xlsx (mesmo arquivo, mesmo ID e nome), para a automação dos tickets e o
+ * Controle de vazios continuarem lendo o .xlsx: converte uma cópia temporária, grava, exporta
+ * de volta para .xlsx e substitui o conteúdo do arquivo original.
+ */
+function gravarContainerNoXlsx_(xlsxId, rec) {
+  let tmpId = null;
+  try {
+    const nome = DriveApp.getFileById(xlsxId).getName();
+    tmpId = Drive.Files.copy({ name: '[temp app] ' + nome, mimeType: MimeType.GOOGLE_SHEETS, parents: [PASTA_APP_ID] }, xlsxId).id;
+    const res = gravarContainerNaPlanilha_(tmpId, rec);
+    const blob = exportarXlsx_(tmpId, nome);
+    Drive.Files.update({}, xlsxId, blob);
+    return res;
+  } finally {
+    if (tmpId) try { DriveApp.getFileById(tmpId).setTrashed(true); } catch (e) {}
+  }
+}
+
+function exportarXlsx_(gsId, nome) {
+  const url = 'https://www.googleapis.com/drive/v3/files/' + gsId + '/export?mimeType=' + encodeURIComponent(MIME_XLSX);
+  const resp = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) throw new Error('exportação .xlsx falhou (' + resp.getResponseCode() + ')');
+  return resp.getBlob().setContentType(MIME_XLSX).setName(nome);
+}
+
+/** Rodar 1x no editor para autorizar o download/exportação (.xlsx). */
+function autorizarXlsx() { UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }); Logger.log('ok, autorizado'); }
+
+/** Grava na planilha do cliente? GRAVAR_PLANILHA = SIM (todos) ou GRAVAR_PROCESSOS = lista (nº/booking ou ID da pasta) separada por vírgula. */
+function gravarNesteProcesso_(processoId) {
+  if (String(config_('GRAVAR_PLANILHA', 'NAO')).toUpperCase() === 'SIM') return true;
+  const lista = String(config_('GRAVAR_PROCESSOS', '') || '').split(/[,;\n]+/).map(s => normaliza_(s)).filter(Boolean);
+  if (!lista.length) return false;
+  if (lista.indexOf(normaliza_(processoId)) >= 0) return true;
+  const nome = normaliza_(DriveApp.getFolderById(processoId).getName());
+  return lista.some(t => nome.indexOf(t) >= 0);
 }
