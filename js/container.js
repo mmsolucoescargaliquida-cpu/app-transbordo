@@ -101,6 +101,7 @@ function fotosHtml(F, tipo, carretaId, rotulo, req) {
   const fs = (F.rec.fotos || []).filter(f => f.tipo === tipo && (carretaId === undefined || f.carretaId === carretaId ||
     ((!f.carretaId || ids.indexOf(f.carretaId) < 0) && primeira && carretaId === primeira.id)));
   return '<div class="fotos">' + fs.map(f => '<button class="foto" data-ver="' + esc(f.id || f.localId) + '" style="background-image:url(' + (f.thumb ? f.thumb : '') + ')">' +
+    '<span class="delfoto" data-delfoto="' + esc(f.id || f.localId) + '" role="button" aria-label="Apagar foto">×</span>' +
     (!f.id ? '<span class="pend">enviando</span>' : '') + '<span class="tag">' + esc(f.nome || rotulo) + '</span></button>').join('') +
     '<button class="addfoto' + (req && !fs.length ? ' req' : '') + '" data-foto="' + tipo + '" data-car="' + esc(carretaId || '') + '"><span>📷</span>' + esc(rotulo) + '</button></div>';
 }
@@ -277,6 +278,7 @@ function ligarForm(F) {
   // fotos
   $$('[data-foto]').forEach(b => b.onclick = () => tirarFoto(F, b.dataset.foto, b.dataset.car));
   $$('[data-ver]').forEach(b => b.onclick = () => verFoto(F, b.dataset.ver));
+  $$('[data-delfoto]').forEach(b => b.onclick = ev => { ev.stopPropagation(); apagarFoto(F, b.dataset.delfoto); });
   // ações
   $('#bParcial').onclick = () => salvar(F, false);
   $('#bFinal').onclick = () => salvar(F, true);
@@ -347,6 +349,28 @@ async function tirarFoto(F, tipo, carretaId) {
     desenharForm(F);
     toast(navigator.onLine ? 'Foto guardada, enviando...' : 'Foto guardada no aparelho. Envia quando o sinal voltar.', 'ok');
   } catch (e) { toast('Não consegui ler a foto: ' + e.message, 'erro'); }
+}
+
+// apaga uma foto (ex.: repetida). Enviada: vai para a lixeira do Drive. Ainda na fila: sai da fila.
+async function apagarFoto(F, id) {
+  const f = (F.rec.fotos || []).find(x => x.id === id || x.localId === id);
+  if (!f) return;
+  if (!confirm('Apagar esta foto' + (f.nome ? ' (' + f.nome + ')' : '') + '?')) return;
+  try {
+    if (f.id) {
+      if (!navigator.onLine) return toast('Sem sinal. Para apagar uma foto já enviada precisa de internet.', 'erro');
+      toast('Apagando foto...', null, 1500);
+      await API.chamar('apagarFoto', { processoId: F.p.processoId, container: F.rec.container, tipoContainer: F.rec.tipo, id: f.id, operador: F.op });
+    } else {
+      const itens = await DB.fila.todos();
+      for (const it of itens) if (it.tipo === 'foto' && it.localId === f.localId) await DB.fila.del(it.id);
+      window.dispatchEvent(new CustomEvent('fila-mudou'));
+    }
+    F.rec.fotos = F.rec.fotos.filter(x => x !== f);
+    await DB.rascunho.set(F.rec);
+    desenharForm(F);
+    toast('Foto apagada', 'ok');
+  } catch (e) { toast('Não consegui apagar: ' + e.message, 'erro', 5000); }
 }
 
 async function verFoto(F, id) {

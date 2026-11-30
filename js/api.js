@@ -61,6 +61,8 @@ const API = (() => {
 
   async function processar(it) {
     if (it.tipo === 'foto') {
+      const antes = await DB.rascunho.get(it.processoId, it.container);
+      if (antes && !(antes.fotos || []).some(x => x.localId === it.localId)) return;   // operador apagou a foto antes de subir
       const r = await chamar('salvarFoto', { processoId: it.processoId, container: it.container, tipoContainer: it.tipoContainer,
         tipo: it.tipoFoto, base64: it.base64, operador: it.operador }, { timeout: 120000 });
       const ras = await DB.rascunho.get(it.processoId, it.container);

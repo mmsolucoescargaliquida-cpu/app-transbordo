@@ -36,6 +36,7 @@ const ACOES = {
   container:          { f: apiContainer_ },
   validarContainer:   { f: r => ({ valido: containerValido_(r.container) }) },
   salvarFoto:         { f: apiSalvarFoto_ },
+  apagarFoto:         { f: apiApagarFoto_ },
   salvarContainer:    { f: apiSalvarContainer_ },
   responderAprovacao: { f: apiResponderAprovacao_ },
   pendencias:         { f: apiPendencias_ },
@@ -143,6 +144,27 @@ function apiSalvarFoto_(r) {
   return res;
 }
 
+/** Apaga uma foto (ex.: repetida): só se ela é da pasta deste container. Vai para a lixeira do Drive (recuperável). */
+function apiApagarFoto_(r) {
+  if (!r.operador) throw new Error('Escolha o nome do operador');
+  const c = String(r.container || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const drive = fotosDoContainer_(r.processoId, c, r.tipoContainer || 'iso');
+  const alvo = drive.filter(f => f.id === r.id)[0];
+  if (!alvo) return { ok: true, jaApagada: true };
+  DriveApp.getFileById(alvo.id).setTrashed(true);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const rec = registro_(r.processoId, c);
+    if (rec && rec.fotos) {
+      rec.fotos = rec.fotos.filter(f => f.id !== alvo.id);
+      salvarRegistro_(rec);
+    }
+  } finally { lock.releaseLock(); }
+  log_(r.operador, 'apagar foto', r.processoId, c, alvo.nome);
+  return { ok: true, nome: alvo.nome };
+}
+
 // ---------- salvar container ----------
 function apiSalvarContainer_(r) {
   const lock = LockService.getScriptLock();
@@ -167,6 +189,9 @@ function apiSalvarContainer_(r) {
     const ids = {};
     (rec.fotos || []).forEach(f => ids[f.id] = true);
     drive.forEach(f => { if (!ids[f.id]) (rec.fotos = rec.fotos || []).push({ tipo: f.tipo, nome: f.nome, id: f.id }); });
+    const vivos = {};
+    drive.forEach(f => vivos[f.id] = true);
+    rec.fotos = (rec.fotos || []).filter(f => f.id && vivos[f.id]);   // fotos apagadas saem do registro
 
     const avisos = [];
     if (r.finalizar) {

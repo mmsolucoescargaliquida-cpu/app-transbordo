@@ -116,7 +116,7 @@ function fotosDoContainer_(processoId, container, tipoContainer) {
   const it = pasta.getFiles();
   while (it.hasNext()) {
     const f = it.next();
-    if (!/^image\//.test(f.getMimeType())) continue;
+    if (!/^image\//.test(f.getMimeType()) || f.isTrashed()) continue;
     out.push({ id: f.getId(), nome: f.getName(), tipo: classificaFoto_(f.getName(), container, tipoContainer), quando: f.getDateCreated().toISOString() });
   }
   out.sort((a, b) => a.nome.localeCompare(b.nome));
