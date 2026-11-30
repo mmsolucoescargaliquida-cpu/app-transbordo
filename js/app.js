@@ -21,7 +21,7 @@ const APP = {
     this._voltando = true;
     this.render();
   },
-  ABA_DA_TELA: { clientes: 'clientes', processos: 'clientes', processo: 'clientes', parciais: 'parciais', lacres: 'lacres', fila: 'fila', gestor: 'mais' },
+  ABA_DA_TELA: { clientes: 'clientes', processos: 'clientes', processo: 'clientes', parciais: 'parciais', lacres: 'lacres', fila: 'fila', gestor: 'mais', vazios: 'clientes' },
   SEM_ABAS: ['pin', 'operador', 'container', 'detalhe'], // telas com barra de ações própria embaixo
   async render() {
     this.fecharMenu();

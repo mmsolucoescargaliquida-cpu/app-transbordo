@@ -70,13 +70,41 @@ TELAS.clientes = async () => {
   const seta = '<svg class="seta" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
   T().innerHTML =
     '<div class="resumo"><button id="iPar"><b>' + (p ? p.parciais.length : '…') + '</b><small>Parciais</small></button>' +
-    '<button id="iLac"><b>' + (p ? p.lacres.length : '…') + '</b><small>Lacres pendentes</small></button></div>' +
+    '<button id="iLac"><b>' + (p ? p.lacres.length : '…') + '</b><small>Lacres pendentes</small></button>' +
+    '<button id="iVaz"><b>' + (p && p.vazios ? p.vazios.length : '…') + '</b><small>Vazios</small></button></div>' +
     '<h3>Clientes</h3>' + (APP.clientes || []).map(c =>
       '<button class="item cli lista" data-c="' + esc(c) + '"><span class="av">' + esc(c.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span>' +
       '<span class="tx"><b>' + esc(c) + '</b><small>Transbordo</small></span>' + seta + '</button>').join('');
   $$('.cli').forEach(b => b.onclick = () => { APP.cliente = b.dataset.c; APP.ir('processos', { cliente: b.dataset.c }); });
   $('#iPar').onclick = () => { APP.pilha = []; APP.atual = null; APP.ir('parciais'); };
   $('#iLac').onclick = () => { APP.pilha = []; APP.atual = null; APP.ir('lacres'); };
+  $('#iVaz').onclick = () => APP.ir('vazios');
+};
+
+// ---------- vazios (já chegaram, sem carga) ----------
+TELAS.vazios = async () => {
+  APP.titulo('Vazios', 'Já chegaram (data de chegada preenchida)');
+  carregando();
+  const { d, offline } = await comCache('pendencias', () => API.chamar('pendencias'));
+  DB.kv.set('pendencias', d);
+  const todos = d.vazios || [];
+  const f = APP._filtrosV = APP._filtrosV || {};
+  const opts = (campo, rot) => '<select data-f="' + campo + '"><option value="">' + rot + '</option>' +
+    Array.from(new Set(todos.map(x => x[campo]))).sort().map(v => '<option ' + (f[campo] === v ? 'selected' : '') + '>' + esc(v) + '</option>').join('') + '</select>';
+  const lista = todos.filter(x => (!f.cliente || x.cliente === f.cliente) && (!f.processo || x.processo === f.processo));
+  T().innerHTML = avisoOffline(offline) + '<h2>Vazios (' + todos.length + ')</h2>' +
+    '<div class="filtros">' + opts('cliente', 'Cliente') + opts('processo', 'Processo') + '</div>' +
+    (lista.length ? lista.map(x => '<button class="item vz" data-cli="' + esc(x.cliente) + '" data-p="' + esc(x.processoId) + '" data-n="' + esc(x.processo) + '" data-c="' + esc(x.container) + '">' +
+      '<b>' + esc(x.container) + '</b><small>' + esc(x.cliente) + ' · ' + esc(x.processo) + '</small>' +
+      '<small>Chegou: <b>' + esc(x.chegada || '—') + '</b>' + (x.local ? ' · ' + esc(x.local) : '') + '</small></button>').join('')
+      : '<div class="vazio">Nenhum vazio 🎉</div>');
+  $$('.filtros select').forEach(s => s.onchange = () => { f[s.dataset.f] = s.value; TELAS.vazios(); });
+  $$('.vz').forEach(b => b.onclick = () => {
+    APP.cliente = b.dataset.cli;
+    APP.processo = { processoId: b.dataset.p, cliente: b.dataset.cli, nome: b.dataset.n };
+    APP.dadosProcesso = null;
+    APP.ir('container', { container: b.dataset.c });
+  });
 };
 
 // ---------- processos do cliente ----------

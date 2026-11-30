@@ -259,10 +259,17 @@ function atualizarStatusProcesso_(p) {
 function apiPendencias_() {
   const procs = {};
   linhas_('Processos').forEach(p => procs[p.processoId] = p);
-  const out = { parciais: [], lacres: [], aguardando: [] };
+  const out = { parciais: [], lacres: [], aguardando: [], vazios: [] };
+  const prevs = {};
   linhas_('Containers').forEach(l => {
     const p = procs[l.processoId];
     if (!p || p.status === 'finalizado') return;
+    if (l.status === 'vazio') {
+      if (!prevs[l.processoId]) { const o = JSON.parse(p.json || '{}'); prevs[l.processoId] = {}; (o.previstos || []).forEach(t => prevs[l.processoId][t.container] = t); }
+      const t = prevs[l.processoId][l.container] || {};
+      out.vazios.push({ cliente: l.cliente, processoId: l.processoId, processo: p.nome, container: l.container, chegada: t.chegada || '', local: t.local || '', ddl: t.ddl || '' });
+      return;
+    }
     if (['parcial', 'pendente_lacre', 'aguardando_aprovacao'].indexOf(l.status) < 0) return;
     const c = JSON.parse(l.json || '{}');
     const bruto = c.calc ? c.calc.bruto : 0;
