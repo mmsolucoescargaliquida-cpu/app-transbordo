@@ -96,7 +96,10 @@ function recalcularNFs_(cliente, nfsTocadas, registrosExtras) {
   const chaveOrdem = c => {
     const m = String(c.data || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
     const d = m ? m[3] + m[2] + m[1] : '99999999';
-    return d + '|' + String(c.criado || '') + '|' + String(c.ordem || 0).padStart(6, '0');
+    // mesmo dia: linhas importadas com saldo digitado vêm na ordem do saldo (maior primeiro — o saldo da NF só diminui),
+    // porque na planilha às vezes a carreta é lançada numa linha abaixo de outra que aconteceu depois
+    const ancora = c.saldoAntes !== undefined && c.saldoAntes !== null && c.saldoAntes !== '' ? String(999999999 - Math.round(num_(c.saldoAntes) || 0)).padStart(9, '0') : '999999999';
+    return d + '|' + ancora + '|' + String(c.criado || '') + '|' + String(c.ordem || 0).padStart(6, '0');
   };
   todas.sort((a, b) => chaveOrdem(a.c) < chaveOrdem(b.c) ? -1 : 1);
   const res = {};
@@ -118,7 +121,7 @@ function recalcularNFs_(cliente, nfsTocadas, registrosExtras) {
   Object.keys(res).forEach(nf => {
     const x = res[nf];
     let status = 'em distribuição';
-    if (x.encerrada) status = x.saldo < 0 ? 'QUEBRA' : (x.saldo > 0 ? 'SOBRA' : 'ENCERRADA');
+    if (x.encerrada) status = x.saldo < 0 ? 'SOBRA' : (x.saldo > 0 ? 'FALTA' : 'ENCERRADA'); // SOBRA = carregou a mais que a NF · FALTA = carreta acabou antes
     x.status = status;
     gravarNF_(cliente, nf, { pesoTotal: x.pesoTotal, saldo: x.saldo, status });
   });
@@ -174,6 +177,13 @@ function avisosProduto_(rec, processo) {
  * se o processo ainda não tem lacrado, média dos lacrados do mesmo cliente e tipo (últimos 30).
  */
 function pesoPadrao_(p, regs) {
+  // 1º: padrão fixo da aba Config — chave "PADRAO_<CLIENTE>" ou "PADRAO_<CLIENTE>_<produto no nome do processo>" (o mais específico vence)
+  const sem = s => semAcento_(String(s || '')).toUpperCase().replace(/\s+/g, ' ').trim();
+  const alvo = sem(p.nome + ' ' + (p.produto || ''));
+  const fixo = linhas_('Config').map(r => ({ k: sem(r.chave), v: num_(r.valor) })).filter(r => r.v > 0 && r.k.indexOf('PADRAO_' + sem(p.cliente)) === 0)
+    .map(r => ({ v: r.v, termo: r.k.slice(('PADRAO_' + sem(p.cliente)).length).replace(/^_/, '').trim() }))
+    .filter(r => !r.termo || alvo.indexOf(r.termo) >= 0).sort((a, b) => b.termo.length - a.termo.length)[0];
+  if (fixo) return { bruto: fixo.v, origem: 'fixo', n: 0 };
   const ok = r => r.status === 'concluido' && r.calc && r.calc.bruto > 0;
   const med = l => Math.round(l.reduce((s, r) => s + r.calc.bruto, 0) / l.length);
   const doProc = regs.filter(ok);

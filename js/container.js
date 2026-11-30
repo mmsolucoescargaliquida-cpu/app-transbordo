@@ -180,7 +180,7 @@ function balancaHtml(F, c) {
   const pad = F.p.padrao;
   const b = Regras.balanca(F.rec, c, APP.dadosProcesso.nfsCliente, pad);
   if (!b) return '';
-  const origem = pad ? 'padrão = média de ' + pad.n + ' tank(s) lacrado(s) ' + (pad.origem === 'processo' ? 'deste processo' : 'do ' + F.p.cliente) : '';
+  const origem = !pad ? '' : pad.origem === 'fixo' ? 'padrão do cliente: ' + kg(pad.bruto) : 'padrão = média de ' + pad.n + ' tank(s) lacrado(s) ' + (pad.origem === 'processo' ? 'deste processo' : 'do ' + F.p.cliente);
   if (b.cheioJa) return '<div class="bal enche"><small>Este tank já está no peso padrão (' + kg(b.cheio) + ' de carga). Confira antes de carregar mais.</small></div>';
   if (b.tara === null) return '<div class="bal"><small>⚖ Preencha a <b>TARA REAL</b> (etapa 2) para ver o peso que tem que bater na balança.</small></div>';
   const parcelas = (b.zera ? 'Saldo da NF ' + esc(c.nf) + ' ' + kg(b.saldo) : 'Tank cheio ' + kg(b.cheio)) + ' + tara real ' + kg(b.tara) + (b.zera && b.outros ? ' + já no tank ' + kg(b.outros) : '');
@@ -198,7 +198,7 @@ function carretaHtml(F, c, i, saldo, lwart) {
   const sobraNormal = (APP.sobraNormal || ['JF ANDRADE', 'LWART']).indexOf(F.p.cliente) >= 0;
   let alerta = '';
   if (c.encerrada && saldo !== null && saldo !== undefined) {
-    if (saldo < 0) alerta = '<div class="faltas">QUEBRA: carregou ' + kg(Math.abs(saldo)) + ' a mais que o saldo da NF ' + esc(c.nf) + '</div>';
+    if (saldo < 0) alerta = '<div class="avisos">SOBRA: carregou ' + kg(Math.abs(saldo)) + ' a mais que o saldo da NF ' + esc(c.nf) + ', confira.</div>';
     else if (saldo > 0) alerta = '<div class="' + (sobraNormal ? 'okbox' : 'avisos') + '">Faltou ' + kg(saldo) + ' na NF ' + esc(c.nf) + ': a carreta acabou antes de atingir o peso da NF' + (sobraNormal ? ' (registrado)' : ', confira') + '.</div>';
     else if (saldo === 0) alerta = '<div class="okbox">NF zerada ✓</div>';
   }

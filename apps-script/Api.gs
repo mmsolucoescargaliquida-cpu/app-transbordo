@@ -185,7 +185,7 @@ function apiSalvarContainer_(r) {
       if (!x) return;
       const ja = (anterior.carretas || []).some(a => a.id === c.id && a.encerrada);
       if (x.saldo < 0) {
-        avisos.push('QUEBRA na NF ' + c.nf + ': carregou ' + Math.abs(x.saldo) + ' kg a mais que o saldo');
+        avisos.push('SOBRA na NF ' + c.nf + ': carregou ' + Math.abs(x.saldo) + ' kg a mais que o saldo, confira');
         if (!ja) anexar_('Quebras', { quando: agora_(), cliente: rec.cliente, processo: p.nome, container: rec.container, nf: c.nf, pesoTotal: x.pesoTotal, faltou_kg: Math.abs(x.saldo), operador: rec.operador });
       } else if (x.saldo > 0) {
         const normal = CLIENTES_SOBRA_NORMAL.indexOf(rec.cliente) >= 0;

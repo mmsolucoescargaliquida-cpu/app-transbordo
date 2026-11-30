@@ -182,7 +182,7 @@ TELAS.processo = async ({ cliente, processoId, nome }) => {
     }).join('') +
     '<h3>Saldo das NFs do processo</h3>' + (nfs.length ? '<table class="t"><tr><th>NF</th><th class="n">Peso NF</th><th class="n">Saldo</th><th>Situação</th></tr>' +
       nfs.map(([nf, x]) => '<tr><td>' + esc(nf) + '</td><td class="n">' + nkg(x.pesoTotal) + '</td><td class="n">' + nkg(x.saldo) + '</td><td>' +
-        (x.status === 'QUEBRA' ? '<span class="chip erro">QUEBRA ' + nkg(Math.abs(x.saldo)) + ' kg</span>' : esc(x.status || '')) + '</td></tr>').join('') + '</table>'
+        (x.status === 'SOBRA' ? '<span class="chip aviso">SOBRA ' + nkg(Math.abs(x.saldo)) + ' kg</span>' : x.status === 'FALTA' ? '<span class="chip erro">FALTA ' + nkg(x.saldo) + ' kg</span>' : esc(x.status || '')) + '</td></tr>').join('') + '</table>'
       : '<p class="muted">Nenhuma NF lançada ainda.</p>') +
     (APP.nivel === 'admin' && p.planilhaTipo === 'xlsx' ? '<h3>Gestor</h3><button class="btn sec" id="bConv">Converter planilha .xlsx em Planilha Google</button>' : '');
 
