@@ -99,7 +99,8 @@ const Regras = {
     ts.filter(t => t.req && t.etapa === 'container').forEach(t => { if (!this.fotos(rec, t.k)) f.container.push('Falta foto: ' + t.t.toLowerCase()); });
     if (num(rec.tara) === null) f.tara.push('Falta a tara');
     if (num(rec.taraReal) === null) f.tara.push('Falta a tara real');
-    if (num(rec.mgw) === null) f.tara.push('Falta o MGW');
+    if (rec.tipo === 'dry') { /* dry: sem regra de MGW */ }
+    else if (num(rec.mgw) === null) f.tara.push('Falta o MGW');
     else if (num(rec.mgw) < this.MGW_MIN) f.tara.push('MGW menor que 33.000 kg — confira no container');
     if (!this.fotos(rec, 'tara')) f.tara.push('Falta foto da tara real');
     const cs = rec.carretas || [];

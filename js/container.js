@@ -142,7 +142,7 @@ function desenharForm(F) {
     // TARA
     '<div class="etapa ' + est('tara') + '" id="et-tara"><div class="cab">2. Tara <span class="st">' + stTxt('tara') + '</span></div>' +
     '<div class="lin"><div>' + campo('Tara (kg)', 'tara', nkg(rec.tara), { mode: 'numeric', req: true }) + '</div><div>' + campo('Tara real (kg)', 'taraReal', nkg(rec.taraReal), { mode: 'numeric', req: true }) + '</div></div>' +
-    campo('MGW (kg)', 'mgw', nkg(rec.mgw), { mode: 'numeric', req: true, ph: 'mínimo 33.000' }) +
+    (rec.tipo === 'dry' ? '' : campo('MGW (kg)', 'mgw', nkg(rec.mgw), { mode: 'numeric', req: true, ph: 'mínimo 33.000' })) +   // dry: sem regra de MGW
     '<div id="avisoMgw"></div>' +
     fotoEtapa('tara') + '</div>' +
     // CARGA
@@ -308,7 +308,7 @@ function avisoMgw(F) {
   const el = $('#avisoMgw');
   if (!el) return;
   const m = num(F.rec.mgw);
-  const baixo = m !== null && m < Regras.MGW_MIN;
+  const baixo = F.rec.tipo !== 'dry' && m !== null && m < Regras.MGW_MIN;
   el.innerHTML = baixo ? '<div class="faltas" style="margin-top:8px">⚠ MGW de ' + kg(m) + ' é menor que 33.000 kg. Confira no container — o app não deixa seguir assim.</div>' : '';
   const inp = $('input[data-k="mgw"]'); if (inp) inp.classList.toggle('erro', baixo);
 }
@@ -373,7 +373,7 @@ async function carregarMiniaturas(F) {
 async function salvar(F, finalizar) {
   if (!F.op) { window.scrollTo(0, 0); return toast('Escolha o operador deste tank (no topo)', 'erro'); }
   const mgw = num(F.rec.mgw);
-  if (mgw !== null && mgw < Regras.MGW_MIN) {
+  if (F.rec.tipo !== 'dry' && mgw !== null && mgw < Regras.MGW_MIN) {
     const el = $('#et-tara'); if (el) el.scrollIntoView({ behavior: 'smooth' });
     return toast('MGW menor que 33.000 kg. Confira e corrija antes de seguir.', 'erro', 5000);
   }

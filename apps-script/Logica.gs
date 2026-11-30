@@ -29,7 +29,8 @@ function faltando_(rec) {
   if (!rec.tipo) f.push('Falta o tipo (dry ou isotank)');
   if (num_(rec.tara) === null) f.push('Falta a tara');
   if (num_(rec.taraReal) === null) f.push('Falta a tara real');
-  if (num_(rec.mgw) === null) f.push('Falta o MGW');
+  if (rec.tipo === 'dry') { /* dry: sem regra de MGW */ }
+  else if (num_(rec.mgw) === null) f.push('Falta o MGW');
   else if (num_(rec.mgw) < 33000) f.push('MGW menor que 33.000 kg');
   if (!(rec.carretas || []).length) f.push('Falta lançar a carga (carreta)');
   (rec.carretas || []).forEach((c, i) => {
