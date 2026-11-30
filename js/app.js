@@ -169,6 +169,8 @@ const APP = {
         await DB.kv.set('pendencias', d);
         $('#cParciais').textContent = d.parciais.length || '';
         $('#cLacres').textContent = d.lacres.length || '';
+        // tela inicial aberta: redesenha com os números novos (totais e quadro por cliente)
+        if (this.atual && this.atual.tela === 'clientes' && JSON.stringify(d) !== JSON.stringify(p)) TELAS.clientes();
       } catch (e) {}
     }
   },

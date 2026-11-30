@@ -184,3 +184,10 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 .vazio{text-align:center;color:var(--cinza);padding:40px 10px}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid #ddd;border-top-color:var(--lar);border-radius:50%;animation:g 1s linear infinite;vertical-align:middle;margin-right:6px}
 @keyframes g{to{transform:rotate(360deg)}}
+/* quadro por cliente (tela inicial) */
+.cliq{background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:10px;overflow:hidden}
+.cliq .item.lista{box-shadow:none;margin:0;border-radius:0}
+.cliq .mini{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:0 10px 10px}
+.cliq .mini button{background:var(--lar2);border:0;border-radius:12px;padding:8px 10px;text-align:left;font-family:inherit;color:inherit}
+.cliq .mini button:active{transform:scale(.97)}
+.cliq .mini b{display:block;font-size:20px;color:var(--lar);line-height:1.1}.cliq .mini small{color:var(--cinza);font-size:12px}

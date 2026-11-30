@@ -72,10 +72,21 @@ TELAS.clientes = async () => {
     '<div class="resumo"><button id="iPar"><b>' + (p ? p.parciais.length : '…') + '</b><small>Parciais</small></button>' +
     '<button id="iLac"><b>' + (p ? p.lacres.length : '…') + '</b><small>Lacres pendentes</small></button>' +
     '<button id="iVaz"><b>' + (p && p.vazios ? p.vazios.length : '…') + '</b><small>Vazios</small></button></div>' +
-    '<h3>Clientes</h3>' + (APP.clientes || []).map(c =>
-      '<button class="item cli lista" data-c="' + esc(c) + '"><span class="av">' + esc(c.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span>' +
-      '<span class="tx"><b>' + esc(c) + '</b><small>Transbordo</small></span>' + seta + '</button>').join('');
+    '<h3>Clientes</h3>' + (APP.clientes || []).map(c => {
+      const n = k => p && p[k] ? p[k].filter(x => x.cliente === c).length : '…';
+      return '<div class="cliq"><button class="item cli lista" data-c="' + esc(c) + '"><span class="av">' + esc(c.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span>' +
+        '<span class="tx"><b>' + esc(c) + '</b><small>Transbordo</small></span>' + seta + '</button>' +
+        '<div class="mini"><button data-ir="parciais" data-cf="' + esc(c) + '"><b>' + n('parciais') + '</b><small>Parciais</small></button>' +
+        '<button data-ir="lacres" data-cf="' + esc(c) + '"><b>' + n('lacres') + '</b><small>Lacres pend.</small></button>' +
+        '<button data-ir="vazios" data-cf="' + esc(c) + '"><b>' + n('vazios') + '</b><small>Vazios</small></button></div></div>';
+    }).join('');
   $$('.cli').forEach(b => b.onclick = () => { APP.cliente = b.dataset.c; APP.ir('processos', { cliente: b.dataset.c }); });
+  // número do cliente: abre a lista já filtrada por ele
+  $$('.mini button').forEach(b => b.onclick = () => {
+    const c = b.dataset.cf, t = b.dataset.ir;
+    if (t === 'vazios') { APP._filtrosV = { cliente: c }; APP.ir('vazios'); }
+    else { APP._filtros = { cliente: c }; APP.pilha = []; APP.atual = null; APP.ir(t); }
+  });
   $('#iPar').onclick = () => { APP.pilha = []; APP.atual = null; APP.ir('parciais'); };
   $('#iLac').onclick = () => { APP.pilha = []; APP.atual = null; APP.ir('lacres'); };
   $('#iVaz').onclick = () => APP.ir('vazios');
