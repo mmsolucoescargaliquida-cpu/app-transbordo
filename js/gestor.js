@@ -51,10 +51,14 @@ async function gestorImp() {
   const c = $('#gc');
   c.innerHTML = '<p class="muted"><span class="spin"></span>Carregando...</p>';
   const l = await API.chamar('importacao');
+  const and = l.filter(x => x.em_andamento === 'SIM');
+  const soma = k => and.reduce((s, x) => s + (Number(x[k]) || 0), 0);
   c.innerHTML = '<p class="muted">Resultado da última importação dos processos. Processo em andamento = nem todos os tanks lacrados.</p>' +
+    (l.length ? '<div class="stat"><div class="card"><b>' + soma('parciais') + '</b>parciais</div><div class="card"><b>' + soma('vazios') + '</b>vazios (já chegaram)</div><div class="card"><b>' + soma('pend_lacre') + '</b>p/ lacrar</div></div>' +
+      '<p class="muted">Vazio = tank com DATA CHEGADA preenchida na Relação de Tanks e ainda sem carga. Soma dos processos em andamento.</p>' : '') +
     (l.length ? '<table class="t"><tr><th>Processo</th><th class="n">Lacrados</th><th>Situação</th></tr>' +
       l.map(x => '<tr><td>' + esc(x.processo) + '<br><small>' + esc(x.cliente) + ' · ' + esc(x.planilha) + (x.obs ? ' · ' + esc(x.obs) : '') + '</small></td><td class="n">' + esc(x.lacrados) + '/' + esc(x.qtd) +
         '</td><td>' + (x.em_andamento === 'SIM' ? '<span class="chip aviso">em andamento</span>' : '<span class="chip ok">finalizado</span>') +
-        '<br><small>' + esc(x.parciais) + ' parc. · ' + esc(x.pend_lacre) + ' p/ lacrar · ' + esc(x.aguard_aprov) + ' aguard.</small></td></tr>').join('') + '</table>'
+        '<br><small>' + esc(x.parciais) + ' parc. · ' + esc(x.vazios || 0) + ' vazios · ' + esc(x.pend_lacre) + ' p/ lacrar · ' + esc(x.aguard_aprov) + ' aguard.</small></td></tr>').join('') + '</table>'
       : '<div class="vazio">A importação ainda não foi rodada.</div>');
 }
