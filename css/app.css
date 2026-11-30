@@ -197,3 +197,4 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 .bal>b{display:block;font-size:28px;line-height:1.15;margin:2px 0}
 .bal.zera{background:#e8f6ec}.bal.zera>b{color:#1e7b3a}
 .bal.enche{background:var(--lar2)}.bal.enche>b{color:var(--lar)}
+.menu-ver{text-align:center;color:var(--cinza);font-size:13px;padding:12px 0 4px}

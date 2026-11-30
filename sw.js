@@ -1,5 +1,5 @@
 /* Service worker: guarda o app no aparelho para abrir sem sinal. Os dados vão pela API (não ficam em cache aqui). */
-const VERSAO = 'transbordo-v1.1.7';
+const VERSAO = 'transbordo-v1.1.8';
 const ARQUIVOS = [
   './', 'index.html', 'manifest.json', 'css/app.css',
   'js/config.js', 'js/util.js', 'js/db.js', 'js/api.js', 'js/regras.js', 'js/ticket.js', 'js/telas.js', 'js/container.js', 'js/gestor.js', 'js/app.js',
