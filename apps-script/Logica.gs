@@ -160,7 +160,7 @@ function avisosPeso_(rec, processo) {
     if (bruto > max) av.push('Enchimento acima de 98% (' + bruto + ' kg; máximo ' + Math.round(max) + ' kg)');
   }
   const mgw = num_(rec.mgw);
-  if (mgw && rec.calc.total > mgw) av.push('P.TOTAL ' + rec.calc.total + ' kg acima do MGW (' + mgw + ' kg)');
+  if (rec.tipo !== 'dry' && mgw && rec.calc.total > mgw) av.push('P.TOTAL ' + rec.calc.total + ' kg acima do MGW (' + mgw + ' kg)');
   return av;
 }
 
