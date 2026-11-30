@@ -55,6 +55,7 @@ const ACOES = {
   testeGravacao:      { f: testeGravacao_, admin: true },
   testeGravacaoXlsx:  { f: testeGravacaoXlsx_, admin: true },
   lerPlanilhaTeste:   { f: lerPlanilhaTeste_, admin: true },
+  diagPatio:          { f: diagPatio_, admin: true },
   diagGravacao:       { f: r => ({ grava: gravarNesteProcesso_(r.processoId), planilha: planilhaDoProcesso_(DriveApp.getFolderById(r.processoId)) }), admin: true }   // grava numa cópia dentro da pasta do app, nunca na do cliente
 };
 

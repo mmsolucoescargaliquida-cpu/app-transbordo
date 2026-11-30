@@ -63,3 +63,14 @@ function lerPlanilhaTeste_(r) {
       valores: s.getDataRange().getDisplayValues().map(l => l.join('|')), formulas: s.getDataRange().getFormulas().map(l => l.join('|')) }));
   } finally { fecharLeitura_(h); }
 }
+
+/** Só leitura: containers com peso e sem DATA CHEGADA na Relação (processos em andamento). */
+function diagPatio_() {
+  const procs = {};
+  linhas_('Processos').forEach(p => { if (p.status !== 'finalizado') procs[p.processoId] = { nome: p.nome, prev: (JSON.parse(p.json || '{}').previstos || []) }; });
+  return linhas_('Containers').filter(l => procs[l.processoId]).map(l => {
+    const c = JSON.parse(l.json || '{}'); const p = procs[l.processoId];
+    const t = p.prev.filter(x => x.container === l.container)[0];
+    return { processo: p.nome, container: l.container, status: l.status, tipo: c.tipo, bruto: c.calc ? c.calc.bruto : 0, naRelacao: !!t, chegada: t ? t.chegada : '' };
+  }).filter(x => !x.chegada);
+}
