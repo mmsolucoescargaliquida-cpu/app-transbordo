@@ -267,6 +267,7 @@ function apiPendencias_() {
     if (l.status === 'vazio') {
       if (!prevs[l.processoId]) { const o = JSON.parse(p.json || '{}'); prevs[l.processoId] = {}; (o.previstos || []).forEach(t => prevs[l.processoId][t.container] = t); }
       const t = prevs[l.processoId][l.container] || {};
+      if (!t.chegada) return; // vazio só conta se a DATA CHEGADA está preenchida na Relação de Tanks
       out.vazios.push({ cliente: l.cliente, processoId: l.processoId, processo: p.nome, container: l.container, chegada: t.chegada || '', local: t.local || '', ddl: t.ddl || '' });
       return;
     }

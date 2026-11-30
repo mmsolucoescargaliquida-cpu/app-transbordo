@@ -154,7 +154,7 @@ function importarProcesso_(cliente, processoId, modo) {
   anexar_('Importação', {
     quando: agora_(), cliente, processo: p.nome, planilha: p.planilha ? p.planilha.nome + ' (' + p.planilha.tipo + ')' : '—',
     qtd: p.qtd, lacrados, em_andamento: emAndamento ? 'SIM' : 'não', containers: p.registros.length,
-    parciais: cont('parcial'), pend_lacre: cont('pendente_lacre'), aguard_aprov: cont('aguardando_aprovacao'), vazios: cont('vazio'),
+    parciais: cont('parcial'), pend_lacre: cont('pendente_lacre'), aguard_aprov: cont('aguardando_aprovacao'), vazios: p.registros.filter(r => r.status === 'vazio' && (p.previstos || []).some(t => t.container === r.container && t.chegada)).length,
     fotos: p.registros.reduce((s, r) => s + r.fotos.length, 0), obs: p.obs.join(' | ')
   });
 
