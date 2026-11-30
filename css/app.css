@@ -194,6 +194,6 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 /* peso que tem que bater na balança (por carreta) */
 .bal{margin-top:10px;border-radius:14px;padding:10px 12px;background:#f2f2f2}
 .bal small{display:block;color:var(--cinza);font-size:13px;margin-top:2px}
-.bal b{display:block;font-size:28px;line-height:1.15;margin:2px 0}
-.bal.zera{background:#e8f6ec}.bal.zera b{color:#1e7b3a}
-.bal.enche{background:var(--lar2)}.bal.enche b{color:var(--lar)}
+.bal>b{display:block;font-size:28px;line-height:1.15;margin:2px 0}
+.bal.zera{background:#e8f6ec}.bal.zera>b{color:#1e7b3a}
+.bal.enche{background:var(--lar2)}.bal.enche>b{color:var(--lar)}
