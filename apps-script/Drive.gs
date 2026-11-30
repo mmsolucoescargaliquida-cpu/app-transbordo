@@ -24,6 +24,7 @@ function planilhaDoProcesso_(pasta) {
   const it = pasta.getFiles();
   while (it.hasNext()) {
     const f = it.next();
+    if (/^(c[óo]pia de|copy of|\[temp|\[teste)/i.test(f.getName().trim())) continue; // cópias não são a planilha do processo
     const mt = f.getMimeType();
     if (mt === MimeType.GOOGLE_SHEETS) cand.push({ f, tipo: 'gsheet', pri: 0 });
     else if (mt === MIME_XLSX || /\.xlsx$/i.test(f.getName())) cand.push({ f, tipo: 'xlsx', pri: 1 });

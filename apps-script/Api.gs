@@ -51,7 +51,8 @@ const ACOES = {
   importarLeitura:    { f: () => importarLeitura(), admin: true }, // só leitura
   importarAplicar:    { f: () => importarAplicar(), admin: true },
   agendarCarga:       { f: r => agendarCargaDiaria_(Number(r.hora) >= 0 && Number(r.hora) <= 23 ? Number(r.hora) : 6), admin: true }, // carrega na base do app (nunca grava nas planilhas dos clientes)
-  converterPlanilha:  { f: apiConverter_, admin: true }
+  converterPlanilha:  { f: apiConverter_, admin: true },
+  testeGravacao:      { f: testeGravacao_, admin: true }   // grava numa cópia dentro da pasta do app, nunca na do cliente
 };
 
 // ---------- login ----------

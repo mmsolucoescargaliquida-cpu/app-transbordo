@@ -52,7 +52,8 @@ function mapaColunas_(linhaCab) {
   const m = {};
   linhaCab.forEach((v, i) => {
     const k = chaveTexto_(v);
-    if (!k || k === 'PESOBALANCA') return; // desconsiderada
+    if (!k) return;
+    if (k === 'PESOBALANCA') { if (m.PESOBAL === undefined) m.PESOBAL = i; return; } // na Lwart guarda o produto (LW100)
     for (const nome in COLS) if (m[nome] === undefined && COLS[nome](k)) { m[nome] = i; break; }
   });
   return m;
@@ -119,6 +120,12 @@ function lerEstufagem_(vals, forms) {
 }
 
 /** Transforma um bloco da planilha em registro de container do app. */
+/** Sem coluna PRODUTO, a coluna "PESO BALANÇA" guarda o produto (Lwart: LW100). Número ali é peso, não produto. */
+function produtoPesoBal_(est, v) {
+  if (est.col.PRODUTO !== undefined || vazio_(v)) return '';
+  return /[A-Za-z]/.test(String(v)) ? String(v).trim() : '';
+}
+
 function blocoParaRegistro_(vals, est, b, ref) {
   const cel = (r, n) => est.col[n] === undefined ? '' : vals[r][est.col[n]];
   const linhas = [b.linha].concat(b.extras);
@@ -129,7 +136,7 @@ function blocoParaRegistro_(vals, est, b, ref) {
     carretas.push({
       id: 'imp-' + (r + 1), linhaPlanilha: r + 1, ordem: r,
       data: data_(cel(r, 'DATA'), ref), placa: placa_(cel(r, 'PLACA')), nf: nf_(cel(r, 'NF')),
-      pesoNf: num_(cel(r, 'PESONF')), usina: String(cel(r, 'USINA') || '').trim(), produto: String(cel(r, 'PRODUTO') || '').trim(),
+      pesoNf: num_(cel(r, 'PESONF')), usina: String(cel(r, 'USINA') || '').trim(), produto: String(cel(r, 'PRODUTO') || produtoPesoBal_(est, cel(r, 'PESOBAL')) || '').trim(),
       liquido: num_(cel(r, 'PLIQUIDO')), saldoPlanilha: num_(cel(r, 'SALDO'))
     });
   });
@@ -270,7 +277,7 @@ function gravarContainerNaPlanilha_(planilhaId, rec) {
     c.setValue(v === null || v === undefined ? '' : v);
     if (fmt) c.setNumberFormat(fmt);
   };
-  const dataReal = s => { const m = String(s || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : (s || ''); };
+  const dataReal = s => { const m = String(s || '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12) : (s || ''); }; // meio-dia: não "volta" 1 dia em planilha com outro fuso
 
   carretas.forEach((c, i) => {
     const r = linhas[i];
@@ -280,6 +287,7 @@ function gravarContainerNaPlanilha_(planilhaId, rec) {
     put(r, 'PESONF', c.pesoNf);
     put(r, 'USINA', c.usina || '');
     put(r, 'PRODUTO', c.produto || '');
+    if (col.PRODUTO === undefined && col.PESOBAL !== undefined && c.produto) put(r, 'PESOBAL', c.produto); // Lwart
     put(r, 'PLIQUIDO', c.liquido);
     put(r, 'SALDO', c.saldo);
     put(r, 'PBRUTO', ''); put(r, 'PTOTAL', '');
