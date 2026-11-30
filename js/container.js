@@ -198,8 +198,8 @@ function carretaHtml(F, c, i, saldo, lwart) {
   const sobraNormal = (APP.sobraNormal || ['JF ANDRADE', 'LWART']).indexOf(F.p.cliente) >= 0;
   let alerta = '';
   if (c.encerrada && saldo !== null && saldo !== undefined) {
-    if (saldo < 0) alerta = '<div class="faltas">QUEBRA: faltaram ' + kg(Math.abs(saldo)) + ' na NF ' + esc(c.nf) + '</div>';
-    else if (saldo > 0 && !sobraNormal) alerta = '<div class="avisos">Sobrou ' + kg(saldo) + ' na NF ' + esc(c.nf) + ', confira.</div>';
+    if (saldo < 0) alerta = '<div class="faltas">QUEBRA: carregou ' + kg(Math.abs(saldo)) + ' a mais que o saldo da NF ' + esc(c.nf) + '</div>';
+    else if (saldo > 0) alerta = '<div class="' + (sobraNormal ? 'okbox' : 'avisos') + '">Faltou ' + kg(saldo) + ' na NF ' + esc(c.nf) + ': a carreta acabou antes de atingir o peso da NF' + (sobraNormal ? ' (registrado)' : ', confira') + '.</div>';
     else if (saldo === 0) alerta = '<div class="okbox">NF zerada ✓</div>';
   }
   return '<div class="carreta" data-ci="' + i + '"><div class="cab">Carreta ' + (i + 1) +

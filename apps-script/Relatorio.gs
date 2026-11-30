@@ -58,8 +58,8 @@ function enviarRelatorio_() {
     (por('carregado').length ? titulo('Processos carregados no app', por('carregado').length) + tabela(['Cliente', 'Processo', 'Detalhe'], por('carregado').map(x => [x.cliente, x.processo, x.detalhe])) : '') +
     titulo('Lançado no app pela equipe', app.length) +
     tabela(['Cliente', 'Processo', 'Container', 'Status', 'P.BRUTO', 'Operador'], app.map(r => [r.cliente, nomesProc[r.processoId] || r.processoId, r.container, st[r.status] || r.status, r.calc ? r.calc.bruto : '', r.operador])) +
-    (quebras.length ? titulo('Quebras', quebras.length) + tabela(['Cliente', 'Processo', 'Container', 'NF', 'Faltou (kg)', 'Operador'], quebras.map(q => [q.cliente, q.processo, q.container, q.nf, q.faltou_kg, q.operador])) : '') +
-    (sobras.length ? titulo('Sobras', sobras.length) + tabela(['Cliente', 'Processo', 'Container', 'NF', 'Sobrou (kg)', 'Operador'], sobras.map(q => [q.cliente, q.processo, q.container, q.nf, q.sobrou_kg, q.operador])) : '') +
+    (quebras.length ? titulo('Quebras (carregou a mais que a NF)', quebras.length) + tabela(['Cliente', 'Processo', 'Container', 'NF', 'A mais (kg)', 'Operador'], quebras.map(q => [q.cliente, q.processo, q.container, q.nf, q.faltou_kg, q.operador])) : '') +
+    (sobras.length ? titulo('Faltas (carreta acabou antes do peso da NF)', sobras.length) + tabela(['Cliente', 'Processo', 'Container', 'NF', 'Faltou (kg)', 'Operador'], sobras.map(q => [q.cliente, q.processo, q.container, q.nf, q.sobrou_kg, q.operador])) : '') +
     titulo('Erros encontrados nas planilhas', erros.length) + tabela(cabRel, erros.map(linhaRel)) +
     titulo('Avisos (conferir)', avisos.length) + tabela(cabRel, avisos.map(linhaRel)) +
     '<p style="color:#888;font-size:12px;margin-top:24px">Relatório automático do App do Transbordo. Nada foi alterado nas planilhas dos processos.</p></div>';
