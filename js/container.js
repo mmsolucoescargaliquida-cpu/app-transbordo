@@ -174,6 +174,22 @@ function desenharForm(F) {
   window.scrollTo(0, y);
 }
 
+/** Quadro "peso que tem que bater na balança" (some quando a carreta é encerrada). */
+function balancaHtml(F, c) {
+  if (c.encerrada || !soNF(c.nf)) return '';
+  const pad = F.p.padrao;
+  const b = Regras.balanca(F.rec, c, APP.dadosProcesso.nfsCliente, pad);
+  if (!b) return '';
+  const origem = pad ? 'padrão = média de ' + pad.n + ' tank(s) lacrado(s) ' + (pad.origem === 'processo' ? 'deste processo' : 'do ' + F.p.cliente) : '';
+  if (b.cheioJa) return '<div class="bal enche"><small>Este tank já está no peso padrão (' + kg(b.cheio) + ' de carga). Confira antes de carregar mais.</small></div>';
+  if (b.tara === null) return '<div class="bal"><small>⚖ Preencha a <b>TARA REAL</b> (etapa 2) para ver o peso que tem que bater na balança.</small></div>';
+  const parcelas = (b.zera ? 'Saldo da NF ' + esc(c.nf) + ' ' + kg(b.saldo) : 'Tank cheio ' + kg(b.cheio)) + ' + tara real ' + kg(b.tara) + (b.zera && b.outros ? ' + já no tank ' + kg(b.outros) : '');
+  return '<div class="bal ' + (b.zera ? 'zera' : 'enche') + '"><small>⚖ ' + (b.zera ? 'Peso que tem que bater na balança' : 'Carregar até a balança marcar') + '</small>' +
+    '<b>' + kg(b.alvo) + '</b><small>' + parcelas + '</small>' +
+    '<small>' + (b.zera ? 'Esta carreta <b>zera</b> a NF ' + esc(c.nf) + '.' : 'A NF ' + esc(c.nf) + ' <b>não zera</b> neste tank: carrega ~' + kg(b.carrega) + ' e sobram ~' + kg(b.sobra) + ' para o próximo.') +
+    (origem && !b.zera ? ' (' + origem + ')' : '') + '</small></div>';
+}
+
 function carretaHtml(F, c, i, saldo, lwart) {
   const nova = Regras.nfNova(F.rec, c, APP.dadosProcesso.nfsCliente);
   const srv = APP.dadosProcesso.nfsCliente[soNF(c.nf)];
@@ -199,6 +215,7 @@ function carretaHtml(F, c, i, saldo, lwart) {
     (lwart ? '<label class="l">Produto <b>*</b></label><input type="text" data-c="produto" list="lProd" autocapitalize="characters" value="' + esc(c.produto || '') + '">' +
       (c.produto && F.p.produto && Regras.avisosProduto({ carretas: [c] }).length ? '<div class="avisos">Este não é o produto do processo (' + esc(F.p.produto) + ').</div>' : '') : '') +
     '<p class="muted" style="margin:8px 0 0">Saldo da NF depois desta carreta: <b data-saldo="' + i + '">' + (saldo === null || saldo === undefined ? '—' : kg(saldo)) + '</b></p>' +
+    '<div data-bal="' + i + '">' + balancaHtml(F, c) + '</div>' +
     '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" data-c="encerrada" ' + (c.encerrada ? 'checked' : '') + ' style="width:22px;height:22px"> Carreta descarregada / NF encerrada</label>' + alerta +
     '<label class="l">Foto da balança / NF <b>*</b></label>' + fotosHtml(F, 'balanca', c.id, 'Balança', true) + '</div>';
 }
@@ -270,7 +287,10 @@ function atualizarParcial(F) {
   $('#cBruto').textContent = kg(calc.bruto);
   $('#cTotal').textContent = kg(calc.total);
   const s = Regras.saldos(F.rec, APP.dadosProcesso.nfsCliente);
-  F.rec.carretas.forEach((c, i) => { const el = $('[data-saldo="' + i + '"]'); if (el) el.textContent = s[c.id] === null || s[c.id] === undefined ? '—' : kg(s[c.id]); });
+  F.rec.carretas.forEach((c, i) => {
+    const el = $('[data-saldo="' + i + '"]'); if (el) el.textContent = s[c.id] === null || s[c.id] === undefined ? '—' : kg(s[c.id]);
+    const bl = $('[data-bal="' + i + '"]'); if (bl) bl.innerHTML = balancaHtml(F, c);
+  });
   avisoMgw(F);
   const falt = Regras.faltas(F.rec);
   ['container', 'tara', 'carga', 'lacres'].forEach(k => {

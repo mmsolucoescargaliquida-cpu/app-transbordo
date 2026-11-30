@@ -29,6 +29,43 @@ const Regras = {
     return out;
   },
 
+  /** Saldo da NF ANTES de cada carreta (mesma conta de saldos(), sem descontar a própria carreta). */
+  saldosAntes(rec, nfsCliente) {
+    const base = {};
+    (rec.base || []).forEach(c => { if (c.nf) base[c.nf] = (base[c.nf] || 0) + (num(c.liquido) || 0); });
+    const corrente = {}, out = {};
+    (rec.carretas || []).forEach(c => {
+      const nf = soNF(c.nf);
+      if (!nf) return;
+      if (corrente[nf] === undefined) {
+        const srv = nfsCliente && nfsCliente[nf];
+        corrente[nf] = srv && srv.saldo !== null && srv.saldo !== undefined ? Number(srv.saldo) + (base[nf] || 0) : num(c.pesoNf);
+      }
+      out[c.id] = corrente[nf];
+      if (corrente[nf] !== null && corrente[nf] !== undefined) corrente[nf] -= (num(c.liquido) || 0);
+    });
+    return out;
+  },
+
+  /**
+   * Peso que a balança tem que mostrar para esta carreta.
+   *  zera:  a NF cabe no tank → TARA REAL + já carregado no tank + SALDO da NF
+   *  enche: o tank enche antes da NF acabar → TARA REAL + peso padrão do tank cheio (sobra saldo p/ o próximo)
+   */
+  balanca(rec, carreta, nfsCliente, padrao) {
+    const saldo = this.saldosAntes(rec, nfsCliente)[carreta.id];
+    if (saldo === null || saldo === undefined || saldo <= 0) return null;
+    const tara = num(rec.taraReal);
+    const cs = rec.carretas || [];
+    const outros = cs.slice(0, cs.indexOf(carreta)).reduce((s, c) => s + (num(c.liquido) || 0), 0); // já carregado antes desta carreta
+    const cheio = padrao && padrao.bruto ? Number(padrao.bruto) : null;
+    const cabe = cheio === null ? null : cheio - outros;
+    if (cabe !== null && cabe <= this.TOL_BALANCA) return { cheioJa: true, cheio, outros };
+    const zera = cabe === null || saldo <= cabe + this.TOL_BALANCA;
+    return { saldo, tara, outros, cheio, zera, alvo: tara === null ? null : (zera ? tara + outros + saldo : tara + cheio), carrega: zera ? saldo : cabe, sobra: zera ? 0 : saldo - cabe };
+  },
+  TOL_BALANCA: 100,
+
   /** Primeira vez que a NF aparece (no cliente todo e neste container)? */
   nfNova(rec, carreta, nfsCliente) {
     const nf = soNF(carreta.nf);

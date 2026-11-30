@@ -168,3 +168,19 @@ function avisosProduto_(rec, processo) {
   return (rec.carretas || []).filter(c => c.produto && chaveTexto_(c.produto) !== p)
     .map(c => 'Produto "' + c.produto + '" (NF ' + (c.nf || '?') + ') não é o produto do processo: ' + prod);
 }
+
+/**
+ * Peso padrão de um tank cheio (P.BRUTO = líquido): média dos lacrados do processo;
+ * se o processo ainda não tem lacrado, média dos lacrados do mesmo cliente e tipo (últimos 30).
+ */
+function pesoPadrao_(p, regs) {
+  const ok = r => r.status === 'concluido' && r.calc && r.calc.bruto > 0;
+  const med = l => Math.round(l.reduce((s, r) => s + r.calc.bruto, 0) / l.length);
+  const doProc = regs.filter(ok);
+  if (doProc.length) return { bruto: med(doProc), origem: 'processo', n: doProc.length };
+  const tipo = p.tipo || (ehDry_(p.nome, p.cliente) ? 'dry' : 'iso');
+  const doCli = linhas_('Containers').filter(l => l.cliente === p.cliente && l.status === 'concluido').map(l => JSON.parse(l.json || '{}'))
+    .filter(r => ok(r) && (r.tipo || 'iso') === tipo).sort((a, b) => String(b.conclusao || '').localeCompare(String(a.conclusao || ''))).slice(0, 30);
+  if (doCli.length) return { bruto: med(doCli), origem: 'cliente', n: doCli.length };
+  return null;
+}

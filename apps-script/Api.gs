@@ -97,7 +97,7 @@ function apiProcesso_(r) {
   return {
     processo: { processoId: p.processoId, cliente: p.cliente, nome: p.nome, qtd: p.qtd, produto: p.produto || '', status: p.status,
       tipo: p.tipo || (ehDry_(p.nome, p.cliente) ? 'dry' : 'iso'), cab: p.cab || {}, previstos: p.previstos || [],
-      planilhaTipo: p.planilhaTipo, densidade: p.densidade || '' },
+      planilhaTipo: p.planilhaTipo, densidade: p.densidade || '', padrao: pesoPadrao_(p, regs) },
     resumo: resumoProcesso_(p, regs),
     containers: regs.map(enxuto_),
     nfsProcesso: nfsProc,
