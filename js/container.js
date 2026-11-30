@@ -184,6 +184,8 @@ function balancaHtml(F, c) {
   if (b.cheioJa) return '<div class="bal enche"><small>Este tank já está no peso padrão (' + kg(b.cheio) + ' de carga). Confira antes de carregar mais.</small></div>';
   if (b.tara === null) return '<div class="bal"><small>⚖ Preencha a <b>TARA REAL</b> (etapa 2) para ver o peso que tem que bater na balança.</small></div>';
   const parcelas = (b.zera ? 'Saldo da NF ' + esc(c.nf) + ' ' + kg(b.saldo) : 'Tank cheio ' + kg(b.cheio)) + ' + tara real ' + kg(b.tara) + (b.zera && b.outros ? ' + já no tank ' + kg(b.outros) : '');
+  if (b.cheio === null) return '<div class="bal"><small>⚖ Se esta carreta <b>zerar</b> a NF ' + esc(c.nf) + ', a balança tem que marcar</small><b>' + kg(b.alvo) + '</b><small>' + parcelas + '</small>' +
+    '<small>Ainda não há tank lacrado de referência para saber se a NF cabe toda neste tank.</small></div>';
   return '<div class="bal ' + (b.zera ? 'zera' : 'enche') + '"><small>⚖ ' + (b.zera ? 'Peso que tem que bater na balança' : 'Carregar até a balança marcar') + '</small>' +
     '<b>' + kg(b.alvo) + '</b><small>' + parcelas + '</small>' +
     '<small>' + (b.zera ? 'Esta carreta <b>zera</b> a NF ' + esc(c.nf) + '.' : 'A NF ' + esc(c.nf) + ' <b>não zera</b> neste tank: carrega ~' + kg(b.carrega) + ' e sobram ~' + kg(b.sobra) + ' para o próximo.') +
