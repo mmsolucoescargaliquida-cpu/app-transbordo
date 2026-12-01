@@ -46,6 +46,7 @@ const ACOES = {
   salvarAtivo:        { f: apiSalvarAtivo_, admin: true },
   nf:                 { f: apiNF_ },
   estatisticas:       { f: apiEstatisticas_, admin: true },
+  atividade:          { f: apiAtividade_, admin: true },
   operadores:         { f: apiOperadores_, admin: true },
   divergencias:       { f: () => linhas_('Divergencias').slice(-300).reverse(), admin: true },
   importacao:         { f: () => linhas_('Importação'), admin: true },
@@ -183,7 +184,7 @@ function apiSalvarContainer_(r) {
     rec.atualizado = agora_();
     rec.historico = (anterior.historico || []).concat([{ quando: agora_(), operador: rec.operador, acao: r.finalizar ? 'finalizar' : 'salvar parcial' }]).slice(-50);
     rec.carretas = (rec.carretas || []).filter(c => c.nf || c.placa || num_(c.liquido) !== null);
-    (rec.carretas || []).forEach((c, i) => { c.criado = c.criado || agora_(); c.ordem = c.ordem || i; c.nf = nf_(c.nf); c.placa = placa_(c.placa); });
+    (rec.carretas || []).forEach((c, i) => { c.criado = c.criado || agora_(); c.operador = c.operador || ((anterior.carretas || []).filter(a => a.id === c.id)[0] || {}).operador || rec.operador; c.ordem = c.ordem || i; c.nf = nf_(c.nf); c.placa = placa_(c.placa); });
     // fotos: junta com o Drive
     const drive = fotosDoContainer_(rec.processoId, rec.container, rec.tipo);
     const ids = {};
@@ -241,6 +242,7 @@ function apiSalvarContainer_(r) {
     }
     salvarRegistro_(rec);
     atualizarStatusProcesso_(p);
+    logCarretas_(rec, anterior, p.nome);
     log_(rec.operador, r.finalizar ? 'finalizar' : 'salvar', p.nome, rec.container, { status: rec.status, bruto: rec.calc.bruto, gravacao });
     rec.faltando = faltando_(rec);
     return { ok: true, rec, avisos, pedirAprovacao, gravacao };

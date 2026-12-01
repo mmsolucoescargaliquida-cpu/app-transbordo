@@ -199,3 +199,17 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 .bal.zera{background:#e8f6ec}.bal.zera>b{color:#1e7b3a}
 .bal.enche{background:var(--lar2)}.bal.enche>b{color:var(--lar)}
 .menu-ver{text-align:center;color:var(--cinza);font-size:13px;padding:12px 0 4px}
+/* gestor: abas roláveis e acompanhamento */
+.gabas{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.gabas button{flex:0 0 auto;padding:11px 14px;font-size:14px;white-space:nowrap}
+.stat.stat3{grid-template-columns:repeat(3,1fr)}
+.stat.stat3 b{font-size:22px}
+.stat.stat3 .card{font-size:12px;padding:10px 6px}
+table.acp tr[data-fil]{cursor:pointer}
+table.acp tr[data-fil]:active{background:#f3f3f3}
+.tl{background:#fff;border-radius:10px;overflow:hidden}
+.tli{display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border-bottom:1px solid var(--linha);font-size:14px}
+.tli .h{flex:0 0 42px;font-variant-numeric:tabular-nums;color:var(--cinza);font-size:13px;padding-top:1px}
+.tli .ic{flex:0 0 22px;text-align:center}
+.tli b{display:block;font-weight:600}
+.tli small{color:var(--cinza);font-size:12px}

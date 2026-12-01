@@ -4,11 +4,45 @@ const min = v => (v === null || v === undefined || v === '') ? '—' : (v >= 60 
 TELAS.gestor = async () => {
   if (APP.nivel !== 'admin') { T().innerHTML = '<div class="faltas">Entre com o PIN de admin para ver esta tela.</div>'; return; }
   APP.titulo('Gestor', 'Produtividade e conferência');
-  T().innerHTML = '<div class="seg" id="abas"><button data-a="est" class="sel">Estatísticas</button><button data-a="op">Operadores</button><button data-a="div">Divergências</button><button data-a="imp">Importação</button></div><div id="gc" style="margin-top:12px"></div>';
-  const abas = { est: gestorEst, op: gestorOp, div: gestorDiv, imp: gestorImp };
-  $$('#abas button').forEach(b => b.onclick = () => { $$('#abas button').forEach(x => x.classList.toggle('sel', x === b)); abas[b.dataset.a](); });
-  gestorEst();
+  T().innerHTML = '<div class="seg gabas" id="gAbas"><button data-a="acp" class="sel">Agora</button><button data-a="est">Estatísticas</button><button data-a="op">Operadores</button><button data-a="div">Divergências</button><button data-a="imp">Importação</button></div><div id="gc" style="margin-top:12px"></div>';
+  const abas = { acp: gestorAcp, est: gestorEst, op: gestorOp, div: gestorDiv, imp: gestorImp };
+  $$('#gAbas button').forEach(b => b.onclick = () => { $$('#gAbas button').forEach(x => x.classList.toggle('sel', x === b)); abas[b.dataset.a](); });
+  gestorAcp();
 };
+
+// ---------- Agora: acompanhamento do que está sendo feito no app ----------
+const ICONE_EV = { nf: '🧾', peso: '⚖️', encerrada: '✅', finalizar: '🔒', salvar: '💾', foto: '📷', aprovacao: '👍' };
+const hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const procCurto = n => String(n || '').replace(/\s+/g, ' ').trim();
+
+async function gestorAcp(dia) {
+  const c = $('#gc');
+  c.innerHTML = '<p class="muted"><span class="spin"></span>Carregando...</p>';
+  let d;
+  try { d = await API.chamar('atividade', dia ? { dia } : {}); }
+  catch (e) { c.innerHTML = '<div class="faltas">Não consegui carregar: ' + esc(e.message) + '</div>'; return; }
+  const filtro = APP._acpFiltro || '';
+  const evs = d.eventos.filter(e => !filtro || e.processo === filtro || e.operador === filtro);
+  const r = d.resumo;
+  const linhaGrupo = (x, comCliente) => '<tr data-fil="' + esc(x.nome) + '"><td><b>' + esc(procCurto(x.nome)) + '</b>' + (comCliente && x.cliente ? '<br><small>' + esc(x.cliente) + '</small>' : '') +
+    '<br><small>' + hora(x.primeiro) + ' → ' + hora(x.ultimo) + '</small></td><td class="n">' + x.tanks + '</td><td class="n">' + x.nfs + '</td><td class="n">' + (x.kg ? nkg(x.kg) : '—') + '</td><td class="n">' + x.finalizados + '</td></tr>';
+  const tabela = (lista, titulo, comCliente) => '<h3>' + titulo + '</h3>' + (lista.length ? '<table class="t acp"><tr><th>' + (comCliente ? 'Processo' : 'Operador') +
+    '</th><th class="n">Tanks</th><th class="n">NFs</th><th class="n">Kg</th><th class="n">Final.</th></tr>' + lista.map(x => linhaGrupo(x, comCliente)).join('') + '</table>' : '<p class="muted">Nada neste dia.</p>');
+  c.innerHTML = '<div class="lin"><div><label class="l">Dia</label><input type="date" id="gDiaA" value="' + brParaIso(d.dia) + '"></div>' +
+      '<div style="flex:0 0 auto;align-self:flex-end"><button class="btn peq" id="gAtualizar">↻ Atualizar</button></div></div>' +
+    '<div class="stat stat3" style="margin-top:12px"><div class="card"><b>' + r.nfs + '</b>NFs iniciadas</div><div class="card"><b>' + (r.kg ? nkg(r.kg) : '0') + '</b>kg carregados</div>' +
+      '<div class="card"><b>' + r.tanks + '</b>tanks mexidos</div><div class="card"><b>' + r.finalizados + '</b>finalizados</div><div class="card"><b>' + r.fotos + '</b>fotos</div></div>' +
+    tabela(d.porProcesso, 'Por processo', true) + tabela(d.porOperador, 'Por operador', false) +
+    '<h3>O que foi feito' + (filtro ? ' · ' + esc(procCurto(filtro)) + ' <button class="lnk" id="gLimpa">ver tudo</button>' : '') + '</h3>' +
+    (evs.length ? '<div class="tl">' + evs.map(e => '<div class="tli"><span class="h">' + hora(e.quando) + '</span><span class="ic">' + (ICONE_EV[e.tipo] || '•') + '</span><div><b>' + esc(e.texto || e.tipo) + '</b>' +
+      '<small>' + esc(e.container || '') + (e.processo ? ' · ' + esc(procCurto(e.processo)) : '') + (e.operador ? ' · 👷 ' + esc(e.operador) : '') + '</small></div></div>').join('') + '</div>'
+      : '<div class="vazio">Nenhum movimento neste dia.</div>') +
+    '<p class="muted" style="margin-top:10px">Toque num processo ou operador para filtrar a lista. Kg = peso líquido das NFs iniciadas no dia.</p>';
+  $('#gDiaA').onchange = () => gestorAcp(isoParaBr($('#gDiaA').value));
+  $('#gAtualizar').onclick = () => gestorAcp(d.dia);
+  if ($('#gLimpa')) $('#gLimpa').onclick = () => { APP._acpFiltro = ''; gestorAcp(d.dia); };
+  $$('tr[data-fil]').forEach(t => t.onclick = () => { APP._acpFiltro = APP._acpFiltro === t.dataset.fil ? '' : t.dataset.fil; gestorAcp(d.dia); });
+}
 
 async function gestorEst(dia) {
   const c = $('#gc');
