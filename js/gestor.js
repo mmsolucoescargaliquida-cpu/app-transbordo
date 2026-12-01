@@ -11,7 +11,7 @@ TELAS.gestor = async () => {
 };
 
 // ---------- Agora: acompanhamento do que está sendo feito no app ----------
-const ICONE_EV = { nf: '🧾', peso: '⚖️', encerrada: '✅', finalizar: '🔒', salvar: '💾', foto: '📷', aprovacao: '👍' };
+const ICONE_EV = { nf: '🧾', peso: '⚖️', encerrada: '✅', finalizar: '🔒', salvar: '💾', foto: '📷', apagou: '🗑️', aprovacao: '👍' };
 const hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const procCurto = n => String(n || '').replace(/\s+/g, ' ').trim();
 

@@ -63,7 +63,7 @@ function apiAtividade_(r) {
     else if (acao === 'finalizar') { e.tipo = 'finalizar'; e.bruto = d.bruto; e.texto = 'Finalizou o tank' + (d.bruto ? ' · ' + d.bruto + ' kg' : '') + (d.status === 'concluido' ? ' ✓ lacrado' : d.status ? ' (' + d.status + ')' : ''); }
     else if (acao === 'salvar') { e.tipo = 'salvar'; e.bruto = d.bruto; e.texto = 'Salvou parcial' + (d.bruto ? ' · ' + d.bruto + ' kg no tank' : ''); }
     else if (acao.indexOf('foto ') === 0) { e.tipo = 'foto'; e.texto = 'Foto: ' + acao.slice(5); }
-    else if (acao === 'apagar foto') { e.tipo = 'foto'; e.texto = 'Apagou foto ' + (d.txt || ''); }
+    else if (acao === 'apagar foto') { e.tipo = 'apagou'; e.texto = 'Apagou foto ' + (d.txt || ''); }
     else if (acao.indexOf('aprovação') === 0) { e.tipo = 'aprovacao'; e.texto = acao; }
     else e.texto = acao;
     ev.push(e);
@@ -109,12 +109,12 @@ function compactar_(ev) {
   const t = e => new Date(e.quando).getTime();
   ev.forEach(e => {   // ev vem do mais novo para o mais velho
     const ant = out[out.length - 1];
-    const mesmo = ant && ant.container === e.container && ant.processo === e.processo && (t(ant._ini || ant) - t(e)) < JANELA;
+    const mesmo = ant && ant.container === e.container && ant.processo === e.processo && ((ant._iniT || t(ant)) - t(e)) < JANELA;
     if (e.tipo === 'foto' && mesmo && ant.tipo === 'foto') {
       ant.n = (ant.n || 1) + 1;
       const k = e.texto.replace(/^Foto: /, '');
       if (ant.kinds.indexOf(k) < 0) ant.kinds.push(k);
-      ant._ini = e.quando;
+      ant._iniT = t(e);
       ant.texto = ant.n + ' fotos (' + ant.kinds.join(', ') + ')';
       return;
     }
@@ -124,6 +124,6 @@ function compactar_(ev) {
     if (e.tipo === 'aprovacao') novo.texto = /sim/.test(e.texto) ? 'Confirmou peso fora da média' : 'Recusou peso fora da média (vai conferir)';
     out.push(novo);
   });
-  out.forEach(e => { delete e._ini; delete e.kinds; });
+  out.forEach(e => { delete e._iniT; delete e.kinds; });
   return out;
 }
