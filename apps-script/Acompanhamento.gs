@@ -12,6 +12,13 @@ function logCarretas_(rec, anterior, nomeProcesso) {
         log_(rec.operador, 'peso lançado', nomeProcesso, rec.container, { nf: c.nf, placa: c.placa, liquido: liq, saldo: num_(c.saldo) });
       if (c.encerrada && !a.encerrada)
         log_(rec.operador, 'NF encerrada', nomeProcesso, rec.container, { nf: c.nf, placa: c.placa, saldo: num_(c.saldo) });
+      // NF zerou pelas contas mas o operador disse que NÃO acabou → divergência com a obs dele
+      if (c.divergenciaNF && !a.divergenciaNF) {
+        const d = c.divergenciaNF;
+        anexar_('Divergencias', { quando: agora_(), origem: 'app', cliente: rec.cliente, processo: nomeProcesso, container: rec.container, nf: c.nf,
+          campo: 'NF zerou pelas contas e não acabou', planilha: '', calculado: d.saldo, obs: (d.obs || '') + ' — ' + (d.operador || rec.operador) + (c.placa ? ' · placa ' + c.placa : '') });
+        log_(d.operador || rec.operador, 'divergência NF', nomeProcesso, rec.container, { nf: c.nf, placa: c.placa, saldo: d.saldo, obs: d.obs });
+      }
     });
   } catch (e) {}
 }
@@ -58,7 +65,7 @@ function apiAtividade_(r) {
     });
     // fim: a carreta marcada como "NF encerrada" (hora gravada a partir de 05/12; antes disso, a hora em que a carreta foi lançada)
     const ult = lista[lista.length - 1];
-    const fim = lista.filter(x => x.k.encerrada).pop() || (num_(ult.k.saldo) !== null && num_(ult.k.liquido) !== null && num_(ult.k.saldo) <= 0 ? ult : null);   // marcada como encerrada, ou saldo zerou
+    const fim = lista.filter(x => x.k.encerrada).pop() || (!ult.k.divergenciaNF && num_(ult.k.saldo) !== null && num_(ult.k.liquido) !== null && num_(ult.k.saldo) <= 0 ? ult : null);   // marcada como encerrada, ou saldo zerou
     if (fim) {
       const q = quandoIso_(fim.k.encerradaEm || fim.k.criado);
       const liq = lista.reduce((s, x) => s + (num_(x.k.liquido) || 0), 0);
@@ -81,6 +88,7 @@ function apiAtividade_(r) {
     if (typeof d !== 'object' || d === null) d = { txt: v[5] };
     const e = { quando: q, operador, processo, cliente: clienteDe[processo] || '', container, tipo: acao };
     if (acao === 'peso lançado') { e.tipo = 'peso'; e.liquido = d.liquido; e.nf = d.nf; e.texto = 'Lançou ' + d.liquido + ' kg da NF ' + (d.nf || '') + (d.placa ? ' (' + d.placa + ')' : ''); }
+    else if (acao === 'divergência NF') { e.tipo = 'divnf'; e.nf = d.nf; e.texto = 'NF ' + (d.nf || '') + ' zerou pelas contas mas NÃO acabou · obs: ' + (d.obs || ''); }
     else if (acao === 'NF encerrada') return;   // já aparece como "Finalizou NF" (vem das carretas)
     else if (acao === 'finalizar') { e.tipo = 'finalizar'; e.bruto = d.bruto; e.texto = 'Finalizou o tank' + (d.bruto ? ' · ' + d.bruto + ' kg' : '') + (d.status === 'concluido' ? ' ✓ lacrado' : d.status ? ' (' + d.status + ')' : ''); }
     else if (acao === 'salvar') { e.tipo = 'salvar'; e.bruto = d.bruto; e.texto = 'Salvou parcial' + (d.bruto ? ' · ' + d.bruto + ' kg no tank' : ''); }

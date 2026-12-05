@@ -220,6 +220,7 @@ function carretaHtml(F, c, i, saldo, lwart) {
     '<p class="muted" style="margin:8px 0 0">Saldo da NF depois desta carreta: <b data-saldo="' + i + '">' + (saldo === null || saldo === undefined ? '—' : kg(saldo)) + '</b></p>' +
     '<div data-bal="' + i + '">' + balancaHtml(F, c) + '</div>' +
     '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" data-c="encerrada" ' + (c.encerrada ? 'checked' : '') + ' style="width:22px;height:22px"> Carreta descarregada / NF encerrada</label>' + alerta +
+    (c.divergenciaNF && !c.encerrada ? '<div class="avisos">⚠️ Divergência registrada: a NF zerou pelas contas mas não acabou. Obs: ' + esc(c.divergenciaNF.obs) + '</div>' : '') +
     '<label class="l">Foto da balança / NF <b>*</b></label>' + fotosHtml(F, 'balanca', c.id, 'Balança', true) + '</div>';
 }
 
@@ -250,7 +251,7 @@ function ligarForm(F) {
       const k = inp.dataset.c;
       const ev = inp.type === 'checkbox' || inp.type === 'date' ? 'onchange' : 'oninput';
       inp[ev] = () => {
-        if (k === 'encerrada') c.encerrada = inp.checked;
+        if (k === 'encerrada') { c.encerrada = inp.checked; if (inp.checked) delete c.divergenciaNF; }
         else if (k === 'data') c.data = isoParaBr(inp.value);
         else if (k === 'placa') c.placa = soPlaca(inp.value);
         else if (k === 'nf') c.nf = inp.value.toUpperCase().replace(/[^\dA-Z\/]/g, ''); // normaliza ao sair do campo
@@ -394,6 +395,31 @@ async function carregarMiniaturas(F) {
   } catch (e) {}
 }
 
+/** Janela obrigatória: "A NF zerou pelas contas. Acabou mesmo?" → {encerrada:true} | {obs} | null (cancelou). */
+function perguntarFimNF(c, saldo) {
+  return new Promise(res => {
+    const txtSaldo = saldo === 0 ? 'zerou' : saldo < 0 ? 'ficou em ' + kg(saldo) + ' (carregou ' + kg(Math.abs(saldo)) + ' a mais)' : 'ficou em ' + kg(saldo);
+    Modal.abrir('<h2>🧾 NF ' + esc(c.nf) + ' acabou?</h2>' +
+      '<p>Pelas contas, o saldo da NF <b>' + esc(c.nf) + '</b>' + (c.placa ? ' (placa ' + esc(c.placa) + ')' : '') + ' <b>' + txtSaldo + '</b> neste tank.</p>' +
+      '<p class="muted">Confirme se a carreta foi descarregada e a NF encerrou.</p>' +
+      '<button class="btn prim" id="mFimSim">✅ Sim, NF encerrada</button>' +
+      '<button class="btn" id="mFimNao" style="margin-top:8px">⚠️ Não acabou — registrar divergência</button>' +
+      '<div id="mFimObs" hidden style="margin-top:10px"><label class="l">Observação (obrigatória) <b>*</b></label>' +
+      '<textarea id="mObs" rows="3" placeholder="Ex.: carreta ainda tem produto, peso da NF diferente, ficou resto no caminhão..."></textarea>' +
+      '<button class="btn prim" id="mFimDiv" style="margin-top:8px">Registrar divergência e finalizar</button></div>' +
+      '<button class="lnk" id="mFimCancela" style="margin-top:12px">cancelar</button>', true);
+    const fim = v => { Modal.fechar(); res(v); };
+    $('#mFimSim').onclick = () => fim({ encerrada: true });
+    $('#mFimNao').onclick = () => { $('#mFimObs').hidden = false; $('#mObs').focus(); };
+    $('#mFimDiv').onclick = () => {
+      const obs = $('#mObs').value.trim();
+      if (obs.length < 5) { $('#mObs').classList.add('erro'); return toast('Escreva a observação da divergência', 'erro'); }
+      fim({ obs });
+    };
+    $('#mFimCancela').onclick = () => fim(null);
+  });
+}
+
 async function salvar(F, finalizar) {
   if (!F.op) { window.scrollTo(0, 0); return toast('Escolha o operador deste tank (no topo)', 'erro'); }
   const mgw = num(F.rec.mgw);
@@ -409,6 +435,19 @@ async function salvar(F, finalizar) {
     }
     const av = Regras.avisosProduto(F.rec);
     if (av.length && !confirm(av.join('\n') + '\n\nFinalizar mesmo assim?')) return;
+    // NF que zerou pelas contas: o operador TEM que dizer se a NF acabou (encerrada) ou registrar divergência com obs
+    const sald = Regras.saldos(F.rec, APP.dadosProcesso.nfsCliente);
+    const ultimaDaNF = {};
+    (F.rec.carretas || []).forEach(c => { if (soNF(c.nf)) ultimaDaNF[soNF(c.nf)] = c; });
+    for (const nf of Object.keys(ultimaDaNF)) {
+      const c = ultimaDaNF[nf], s = sald[c.id];
+      if (c.encerrada || c.divergenciaNF || s === null || s === undefined || s > Regras.TOL_BALANCA) continue;
+      const r = await perguntarFimNF(c, s);
+      if (!r) return;                         // cancelou: volta para o formulário
+      if (r.encerrada) c.encerrada = true;
+      else c.divergenciaNF = { obs: r.obs, saldo: s, operador: F.op, quando: new Date().toISOString() };
+      guardar(F);
+    }
   }
   F.rec.operador = F.op;
   const dens = Regras.densidade(F.rec, F.p);
