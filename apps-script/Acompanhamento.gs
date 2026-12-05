@@ -33,17 +33,39 @@ function apiAtividade_(r) {
   Object.keys(procs).forEach(id => clienteDe[procs[id].nome] = procs[id].cliente);
   const ev = [];
 
-  // 1) NFs iniciadas: carretas criadas no dia (vale também para o que já foi feito antes deste registro existir)
+  // 1) NFs = veículos. Cada NF conta UMA vez: quando começou (1ª carreta lançada) e quando foi encerrada.
+  //    Se a mesma NF vai para outro tank, aparece na linha do tempo mas não soma de novo.
+  const porNF = {};
+  const tanksStatus = {};
   linhas_('Containers').forEach(l => {
     const c = JSON.parse(l.json || '{}');
+    tanksStatus[l.processoId + '|' + l.container] = c.status || l.status;
     (c.carretas || []).forEach(k => {
-      if (String(k.id || '').indexOf('imp-') === 0) return;      // veio da importação da planilha, não do app
-      const q = quandoIso_(k.criado);
-      if (!doDia(q) || !k.nf) return;
-      ev.push({ quando: q, operador: k.operador || c.operador || '', tipo: 'nf', processo: nomeProc(l.processoId), cliente: c.cliente || l.cliente,
-        container: l.container, nf: k.nf, placa: k.placa || '', pesoNf: num_(k.pesoNf), liquido: num_(k.liquido), encerrada: !!k.encerrada,
-        texto: 'Iniciou NF ' + k.nf + (k.placa ? ' · placa ' + k.placa : '') + (num_(k.pesoNf) ? ' · NF ' + num_(k.pesoNf) + ' kg' : '') });
+      if (String(k.id || '').indexOf('imp-') === 0 || !k.nf) return;      // veio da importação da planilha, não do app
+      const chave = (c.cliente || l.cliente) + '|' + k.nf;
+      (porNF[chave] = porNF[chave] || []).push({ k, c, l });
     });
+  });
+  Object.keys(porNF).forEach(ch => {
+    const lista = porNF[ch].sort((a, b) => quandoIso_(a.k.criado) < quandoIso_(b.k.criado) ? -1 : 1);
+    lista.forEach((x, i) => {
+      const k = x.k, q = quandoIso_(k.criado);
+      const base = { operador: k.operador || x.c.operador || '', processo: nomeProc(x.l.processoId), cliente: x.c.cliente || x.l.cliente,
+        container: x.l.container, nf: k.nf, placa: k.placa || '' };
+      if (doDia(q)) ev.push(Object.assign({}, base, i === 0
+        ? { quando: q, tipo: 'nf', pesoNf: num_(k.pesoNf), texto: 'Iniciou NF ' + k.nf + (k.placa ? ' · placa ' + k.placa : '') + (num_(k.pesoNf) ? ' · NF ' + num_(k.pesoNf) + ' kg' : '') }
+        : { quando: q, tipo: 'nfcont', texto: 'NF ' + k.nf + ' continuou neste tank (saldo da NF)' }));
+    });
+    // fim: a carreta marcada como "NF encerrada" (hora gravada a partir de 05/12; antes disso, a hora em que a carreta foi lançada)
+    const ult = lista[lista.length - 1];
+    const fim = lista.filter(x => x.k.encerrada).pop() || (num_(ult.k.saldo) !== null && num_(ult.k.liquido) !== null && num_(ult.k.saldo) <= 0 ? ult : null);   // marcada como encerrada, ou saldo zerou
+    if (fim) {
+      const q = quandoIso_(fim.k.encerradaEm || fim.k.criado);
+      const liq = lista.reduce((s, x) => s + (num_(x.k.liquido) || 0), 0);
+      if (doDia(q)) ev.push({ quando: q, tipo: 'nffim', operador: fim.k.operador || fim.c.operador || '', processo: nomeProc(fim.l.processoId), cliente: fim.c.cliente || fim.l.cliente,
+        container: fim.l.container, nf: fim.k.nf, liquido: liq, tanksNF: lista.length,
+        texto: 'Finalizou NF ' + fim.k.nf + (fim.k.placa ? ' · placa ' + fim.k.placa : '') + ' · ' + liq + ' kg' + (lista.length > 1 ? ' em ' + lista.length + ' tanks' : '') + ' (veículo descarregado)' });
+    }
   });
 
   // 2) o resto vem do Log
@@ -59,7 +81,7 @@ function apiAtividade_(r) {
     if (typeof d !== 'object' || d === null) d = { txt: v[5] };
     const e = { quando: q, operador, processo, cliente: clienteDe[processo] || '', container, tipo: acao };
     if (acao === 'peso lançado') { e.tipo = 'peso'; e.liquido = d.liquido; e.nf = d.nf; e.texto = 'Lançou ' + d.liquido + ' kg da NF ' + (d.nf || '') + (d.placa ? ' (' + d.placa + ')' : ''); }
-    else if (acao === 'NF encerrada') { e.tipo = 'encerrada'; e.nf = d.nf; e.texto = 'NF ' + (d.nf || '') + ' encerrada' + (d.saldo ? ' · saldo ' + d.saldo + ' kg' : ''); }
+    else if (acao === 'NF encerrada') return;   // já aparece como "Finalizou NF" (vem das carretas)
     else if (acao === 'finalizar') { e.tipo = 'finalizar'; e.bruto = d.bruto; e.texto = 'Finalizou o tank' + (d.bruto ? ' · ' + d.bruto + ' kg' : '') + (d.status === 'concluido' ? ' ✓ lacrado' : d.status ? ' (' + d.status + ')' : ''); }
     else if (acao === 'salvar') { e.tipo = 'salvar'; e.bruto = d.bruto; e.texto = 'Salvou parcial' + (d.bruto ? ' · ' + d.bruto + ' kg no tank' : ''); }
     else if (acao.indexOf('foto ') === 0) { e.tipo = 'foto'; e.texto = 'Foto: ' + acao.slice(5); }
@@ -71,31 +93,34 @@ function apiAtividade_(r) {
   ev.sort((a, b) => a.quando < b.quando ? 1 : -1);
 
   // resumos (contam tudo, antes de agrupar a linha do tempo)
-  const nfs = ev.filter(e => e.tipo === 'nf');
-  const fins = ev.filter(e => e.tipo === 'finalizar');
+  // tank finalizado = finalizou no dia e hoje está lacrado/concluído; tank parcial = mexido no dia e ainda não concluído
+  const idProc = {};
+  Object.keys(procs).forEach(id => idProc[procs[id].nome] = id);
+  const statusDe = e => tanksStatus[(idProc[e.processo] || e.processo) + '|' + e.container] || '';
   const agrupa = campo => {
     const g = {};
     ev.forEach(e => {
       const k = e[campo] || '—';
-      const x = g[k] = g[k] || { nome: k, cliente: e.cliente, tanks: {}, nfs: 0, kg: 0, finalizados: {}, fotos: 0, primeiro: e.quando, ultimo: e.quando };
-      if (e.container) x.tanks[e.container] = true;
-      if (e.tipo === 'nf') { x.nfs++; x.kg += Number(e.liquido) || 0; }
-      if (e.tipo === 'finalizar') x.finalizados[e.container] = true;
+      const x = g[k] = g[k] || { nome: k, cliente: e.cliente, nfIni: 0, nfFim: 0, kg: 0, fin: {}, parc: {}, fotos: 0, primeiro: e.quando, ultimo: e.quando };
+      if (e.tipo === 'nf') x.nfIni++;
+      if (e.tipo === 'nffim') { x.nfFim++; x.kg += Number(e.liquido) || 0; }
+      if (e.container) {
+        const st = statusDe(e), id = e.processo + '|' + e.container;
+        if (st === 'concluido') { if (e.tipo === 'finalizar') x.fin[id] = true; }
+        else if (st) x.parc[id] = true;
+      }
       if (e.tipo === 'foto') x.fotos++;
       if (e.quando < x.primeiro) x.primeiro = e.quando;
       if (e.quando > x.ultimo) x.ultimo = e.quando;
     });
-    return Object.keys(g).map(k => Object.assign(g[k], { tanks: Object.keys(g[k].tanks).length, finalizados: Object.keys(g[k].finalizados).length }))
+    return Object.keys(g).map(k => Object.assign(g[k], { tanksFin: Object.keys(g[k].fin).length, tanksParc: Object.keys(g[k].parc).length, fin: undefined, parc: undefined }))
       .sort((a, b) => a.ultimo < b.ultimo ? 1 : -1);
   };
-  const tanks = {};
-  ev.forEach(e => { if (e.container) tanks[e.processo + '|' + e.container] = true; });
-  const fz = {};
-  fins.forEach(e => fz[e.container] = true);
+  const tot = agrupa('dia_inteiro_');   // todos os eventos num grupo só
+  const t0 = tot[0] || { nfIni: 0, nfFim: 0, kg: 0, tanksFin: 0, tanksParc: 0 };
   return {
     dia,
-    resumo: { nfs: nfs.length, kg: nfs.reduce((s, e) => s + (Number(e.liquido) || 0), 0), tanks: Object.keys(tanks).length,
-      finalizados: Object.keys(fz).length, fotos: ev.filter(e => e.tipo === 'foto').length },
+    resumo: { nfIni: t0.nfIni, nfFim: t0.nfFim, kg: t0.kg, tanksFin: t0.tanksFin, tanksParc: t0.tanksParc, fotos: ev.filter(e => e.tipo === 'foto').length },
     porProcesso: agrupa('processo'),
     porOperador: agrupa('operador'),
     eventos: compactar_(ev).slice(0, 500)

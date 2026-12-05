@@ -185,6 +185,7 @@ function apiSalvarContainer_(r) {
     rec.historico = (anterior.historico || []).concat([{ quando: agora_(), operador: rec.operador, acao: r.finalizar ? 'finalizar' : 'salvar parcial' }]).slice(-50);
     rec.carretas = (rec.carretas || []).filter(c => c.nf || c.placa || num_(c.liquido) !== null);
     (rec.carretas || []).forEach((c, i) => { c.criado = c.criado || agora_(); c.operador = c.operador || ((anterior.carretas || []).filter(a => a.id === c.id)[0] || {}).operador || rec.operador; c.ordem = c.ordem || i; c.nf = nf_(c.nf); c.placa = placa_(c.placa); });
+    (rec.carretas || []).forEach(c => { if (c.encerrada) c.encerradaEm = c.encerradaEm || ((anterior.carretas || []).filter(a => a.id === c.id)[0] || {}).encerradaEm || agora_(); else delete c.encerradaEm; });   // hora em que a NF foi encerrada (acompanhamento)
     // fotos: junta com o Drive
     const drive = fotosDoContainer_(rec.processoId, rec.container, rec.tipo);
     const ids = {};

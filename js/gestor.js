@@ -11,7 +11,7 @@ TELAS.gestor = async () => {
 };
 
 // ---------- Agora: acompanhamento do que está sendo feito no app ----------
-const ICONE_EV = { nf: '🧾', peso: '⚖️', encerrada: '✅', finalizar: '🔒', salvar: '💾', foto: '📷', apagou: '🗑️', aprovacao: '👍' };
+const ICONE_EV = { nf: '🚛', nfcont: '↪️', nffim: '✅', peso: '⚖️', finalizar: '🔒', salvar: '💾', foto: '📷', apagou: '🗑️', aprovacao: '👍' };
 const hora = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 const procCurto = n => String(n || '').replace(/\s+/g, ' ').trim();
 
@@ -25,19 +25,20 @@ async function gestorAcp(dia) {
   const evs = d.eventos.filter(e => !filtro || e.processo === filtro || e.operador === filtro);
   const r = d.resumo;
   const linhaGrupo = (x, comCliente) => '<tr data-fil="' + esc(x.nome) + '"><td><b>' + esc(procCurto(x.nome)) + '</b>' + (comCliente && x.cliente ? '<br><small>' + esc(x.cliente) + '</small>' : '') +
-    '<br><small>' + hora(x.primeiro) + ' → ' + hora(x.ultimo) + '</small></td><td class="n">' + x.tanks + '</td><td class="n">' + x.nfs + '</td><td class="n">' + (x.kg ? nkg(x.kg) : '—') + '</td><td class="n">' + x.finalizados + '</td></tr>';
+    '<br><small>' + hora(x.primeiro) + ' → ' + hora(x.ultimo) + '</small></td><td class="n">' + x.nfIni + '</td><td class="n">' + x.nfFim + '</td><td class="n">' + x.tanksFin + '</td><td class="n">' + x.tanksParc + '</td></tr>';
   const tabela = (lista, titulo, comCliente) => '<h3>' + titulo + '</h3>' + (lista.length ? '<table class="t acp"><tr><th>' + (comCliente ? 'Processo' : 'Operador') +
-    '</th><th class="n">Tanks</th><th class="n">NFs</th><th class="n">Kg</th><th class="n">Final.</th></tr>' + lista.map(x => linhaGrupo(x, comCliente)).join('') + '</table>' : '<p class="muted">Nada neste dia.</p>');
+    '</th><th class="n">NF ini.</th><th class="n">NF fin.</th><th class="n">Tank fin.</th><th class="n">Tank parc.</th></tr>' + lista.map(x => linhaGrupo(x, comCliente)).join('') + '</table>' : '<p class="muted">Nada neste dia.</p>');
   c.innerHTML = '<div class="lin"><div><label class="l">Dia</label><input type="date" id="gDiaA" value="' + brParaIso(d.dia) + '"></div>' +
       '<div style="flex:0 0 auto;align-self:flex-end"><button class="btn peq" id="gAtualizar">↻ Atualizar</button></div></div>' +
-    '<div class="stat stat3" style="margin-top:12px"><div class="card"><b>' + r.nfs + '</b>NFs iniciadas</div><div class="card"><b>' + (r.kg ? nkg(r.kg) : '0') + '</b>kg carregados</div>' +
-      '<div class="card"><b>' + r.tanks + '</b>tanks mexidos</div><div class="card"><b>' + r.finalizados + '</b>finalizados</div><div class="card"><b>' + r.fotos + '</b>fotos</div></div>' +
+    '<div class="stat stat3" style="margin-top:12px"><div class="card"><b>' + r.nfIni + '</b>NFs iniciadas</div><div class="card"><b>' + r.nfFim + '</b>NFs finalizadas<br><small>(veículos descarregados)</small></div>' +
+      '<div class="card"><b>' + (r.kg ? nkg(r.kg) : '0') + '</b>kg das NFs finalizadas</div>' +
+      '<div class="card"><b>' + r.tanksFin + '</b>tanks finalizados</div><div class="card"><b>' + r.tanksParc + '</b>tanks parciais</div><div class="card"><b>' + r.fotos + '</b>fotos</div></div>' +
     tabela(d.porProcesso, 'Por processo', true) + tabela(d.porOperador, 'Por operador', false) +
     '<h3>O que foi feito' + (filtro ? ' · ' + esc(procCurto(filtro)) + ' <button class="lnk" id="gLimpa">ver tudo</button>' : '') + '</h3>' +
     (evs.length ? '<div class="tl">' + evs.map(e => '<div class="tli"><span class="h">' + hora(e.quando) + '</span><span class="ic">' + (ICONE_EV[e.tipo] || '•') + '</span><div><b>' + esc(e.texto || e.tipo) + '</b>' +
       '<small>' + esc(e.container || '') + (e.processo ? ' · ' + esc(procCurto(e.processo)) : '') + (e.operador ? ' · 👷 ' + esc(e.operador) : '') + '</small></div></div>').join('') + '</div>'
       : '<div class="vazio">Nenhum movimento neste dia.</div>') +
-    '<p class="muted" style="margin-top:10px">Toque num processo ou operador para filtrar a lista. Kg = peso líquido das NFs iniciadas no dia.</p>';
+    '<p class="muted" style="margin-top:10px">Toque num processo ou operador para filtrar a lista. Cada NF conta uma vez: quando começa e quando termina, mesmo que vá para vários tanks. Tank parcial = mexido no dia e ainda não lacrado.</p>';
   $('#gDiaA').onchange = () => gestorAcp(isoParaBr($('#gDiaA').value));
   $('#gAtualizar').onclick = () => gestorAcp(d.dia);
   if ($('#gLimpa')) $('#gLimpa').onclick = () => { APP._acpFiltro = ''; gestorAcp(d.dia); };
