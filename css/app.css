@@ -213,3 +213,4 @@ table.acp tr[data-fil]:active{background:#f3f3f3}
 .tli .ic{flex:0 0 22px;text-align:center}
 .tli b{display:block;font-weight:600}
 .tli small{color:var(--cinza);font-size:12px}
+.card.clic{cursor:pointer;border:2px solid transparent}.card.clic.sel{border-color:var(--lar)}

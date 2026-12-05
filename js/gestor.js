@@ -30,9 +30,10 @@ async function gestorAcp(dia) {
     '</th><th class="n">NF ini.</th><th class="n">NF fin.</th><th class="n">Tank fin.</th><th class="n">Tank parc.</th></tr>' + lista.map(x => linhaGrupo(x, comCliente)).join('') + '</table>' : '<p class="muted">Nada neste dia.</p>');
   c.innerHTML = '<div class="lin"><div><label class="l">Dia</label><input type="date" id="gDiaA" value="' + brParaIso(d.dia) + '"></div>' +
       '<div style="flex:0 0 auto;align-self:flex-end"><button class="btn peq" id="gAtualizar">↻ Atualizar</button></div></div>' +
-    '<div class="stat stat3" style="margin-top:12px"><div class="card"><b>' + r.nfIni + '</b>NFs iniciadas</div><div class="card"><b>' + r.nfFim + '</b>NFs finalizadas<br><small>(veículos descarregados)</small></div>' +
+    '<div class="stat stat3" style="margin-top:12px"><div class="card clic" data-lst="nf"><b>' + r.nfIni + '</b>NFs iniciadas<br><small>toque p/ ver</small></div><div class="card clic" data-lst="nffim"><b>' + r.nfFim + '</b>NFs finalizadas<br><small>(veículos descarregados)</small></div>' +
       '<div class="card"><b>' + (r.kg ? nkg(r.kg) : '0') + '</b>kg das NFs finalizadas</div>' +
       '<div class="card"><b>' + r.tanksFin + '</b>tanks finalizados</div><div class="card"><b>' + r.tanksParc + '</b>tanks parciais</div><div class="card"><b>' + r.fotos + '</b>fotos</div></div>' +
+    '<div id="gLst"></div>' +
     tabela(d.porProcesso, 'Por processo', true) + tabela(d.porOperador, 'Por operador', false) +
     '<h3>O que foi feito' + (filtro ? ' · ' + esc(procCurto(filtro)) + ' <button class="lnk" id="gLimpa">ver tudo</button>' : '') + '</h3>' +
     (evs.length ? '<div class="tl">' + evs.map(e => '<div class="tli"><span class="h">' + hora(e.quando) + '</span><span class="ic">' + (ICONE_EV[e.tipo] || '•') + '</span><div><b>' + esc(e.texto || e.tipo) + '</b>' +
@@ -42,6 +43,27 @@ async function gestorAcp(dia) {
   $('#gDiaA').onchange = () => gestorAcp(isoParaBr($('#gDiaA').value));
   $('#gAtualizar').onclick = () => gestorAcp(d.dia);
   if ($('#gLimpa')) $('#gLimpa').onclick = () => { APP._acpFiltro = ''; gestorAcp(d.dia); };
+  // quadros "NFs iniciadas" / "NFs finalizadas": mostra quais NFs entraram na conta
+  $$('[data-lst]').forEach(b => b.onclick = () => {
+    const tipo = b.dataset.lst, box = $('#gLst');
+    const aberto = box.dataset.tipo === tipo;
+    $$('[data-lst]').forEach(x => x.classList.toggle('sel', !aberto && x === b));
+    if (aberto) { box.innerHTML = ''; box.dataset.tipo = ''; return; }
+    box.dataset.tipo = tipo;
+    const fins = {};
+    d.eventos.filter(e => e.tipo === 'nffim').forEach(e => fins[e.cliente + '|' + e.nf] = e);
+    const lista = d.eventos.filter(e => e.tipo === tipo).slice().sort((a, b) => a.quando < b.quando ? -1 : 1);
+    const linha = (e, i) => {
+      const fim = fins[e.cliente + '|' + e.nf];
+      const sit = tipo === 'nf' ? (fim ? '<span class="chip ok">finalizou ' + hora(fim.quando) + '</span>' : '<span class="chip aviso">em descarga</span>') : '';
+      const peso = tipo === 'nf' ? (e.pesoNf ? nkg(e.pesoNf) + ' kg na NF' : '') : nkg(e.liquido) + ' kg' + (e.tanksNF > 1 ? ' em ' + e.tanksNF + ' tanks' : '');
+      return '<tr><td class="n">' + (i + 1) + '</td><td><b>NF ' + esc(e.nf) + '</b>' + (e.placa ? ' · ' + esc(e.placa) : '') + '<br><small>' + esc(e.cliente || '') + ' · ' + esc(e.container || '') +
+        (e.operador ? ' · 👷 ' + esc(e.operador) : '') + (peso ? ' · ' + peso : '') + '</small></td><td class="n">' + hora(e.quando) + (sit ? '<br>' + sit : '') + '</td></tr>';
+    };
+    box.innerHTML = '<div class="card"><h3 style="margin-top:0">' + (tipo === 'nf' ? 'NFs iniciadas' : 'NFs finalizadas') + ' em ' + esc(d.dia) + ' (' + lista.length + ')</h3>' +
+      (lista.length ? '<table class="t acp"><tr><th class="n">#</th><th>NF</th><th class="n">Hora</th></tr>' + lista.map(linha).join('') + '</table>' : '<p class="muted">Nenhuma NF.</p>') +
+      (tipo === 'nffim' ? '<p class="muted">Uma NF iniciada em outro dia aparece aqui no dia em que terminou.</p>' : '') + '</div>';
+  });
   $$('tr[data-fil]').forEach(t => t.onclick = () => { APP._acpFiltro = APP._acpFiltro === t.dataset.fil ? '' : t.dataset.fil; gestorAcp(d.dia); });
 }
 
